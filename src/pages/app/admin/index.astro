@@ -3,7 +3,12 @@ import AppLayout from '../../../layouts/AppLayout.astro';
 import StatCard from '../../../components/app/StatCard.astro';
 import { getAuthUser } from '../../../lib/auth';
 import { getAcademiaDoUsuario, isAdmin } from '../../../lib/tenant';
-import { listarUsuariosDaAcademia } from '../../../lib/queries';
+import {
+  getAssinaturaDaAcademia,
+  listarPersonalsDaAcademia,
+  listarUsuariosDaAcademia,
+} from '../../../lib/queries';
+import { ASSINATURA_STATUS_LABEL } from '../../../lib/assinatura';
 
 const user = getAuthUser(Astro.cookies);
 if (!user || !isAdmin(user)) {
@@ -12,10 +17,11 @@ if (!user || !isAdmin(user)) {
 
 const academia = await getAcademiaDoUsuario(user);
 const usuarios = await listarUsuariosDaAcademia(user.academiaId);
+const personals = await listarPersonalsDaAcademia(user.academiaId);
+const assinatura = await getAssinaturaDaAcademia(user.academiaId);
 
 const porPapel = (papel: string) => usuarios.filter((u) => u.role === papel);
 const alunos = porPapel('aluno');
-const personals = porPapel('personal');
 const admins = porPapel('admin');
 
 const fmtData = (d: Date | string) =>
@@ -24,13 +30,14 @@ const fmtData = (d: Date | string) =>
 
 <AppLayout ativo="admin" title="Painel do Admin | Academia">
   <header class="mb-8">
-    <h1 class="mt-1 text-3xl sm:text-4xl font-bold tracking-tight text-white" style="font-family: Oswald, sans-serif">
+    <h1 class="page-title" style="font-family: Oswald, sans-serif">
       {academia?.nome ?? 'Academia'}
     </h1>
     <p class="mt-2 max-w-[60ch] text-zinc-300">
       Visão só da sua academia. Nenhum dado de outra academia aparece aqui.
-      Fase 1: painel só de leitura — criar e gerenciar usuários fica para a Fase 2.
+      Crie personals e alunos e vincule cada aluno ao seu personal.
     </p>
+    <p id="msg-admin" role="status" class="mt-3 hidden text-sm font-semibold"></p>
   </header>
 
   <section aria-labelledby="indicadores-admin" class="mb-10">
@@ -43,33 +50,207 @@ const fmtData = (d: Date | string) =>
     </div>
   </section>
 
+  <section aria-labelledby="assinatura-admin" class="mb-10">
+    <h2 id="assinatura-admin" class="section-title mb-4">Assinatura — Mercado Pago</h2>
+    <div class="card">
+      {assinatura ? (
+        <p class="text-sm text-zinc-300">
+          Status: <strong class="text-white">{ASSINATURA_STATUS_LABEL[assinatura.status] ?? assinatura.status}</strong>
+          {assinatura.metodo ? ` • ${assinatura.metodo === 'PIX' ? 'Pix' : 'Cartão'}` : ''}
+          {assinatura.proximaCobranca ? ` • próxima cobrança ${fmtData(assinatura.proximaCobranca)}` : ''}
+        </p>
+      ) : (
+        <p class="text-sm text-zinc-300">
+          Sem assinatura ativa. A cobrança é configurada pela WBMonster —
+          o preço da mensalidade ainda está sendo definido.
+        </p>
+      )}
+    </div>
+  </section>
+
+  <section aria-labelledby="novo-usuario" class="mb-10">
+    <h2 id="novo-usuario" class="section-title mb-4">Novo usuário</h2>
+    <form id="form-novo" class="card space-y-4">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="field-label" for="novo-nome">Nome</label>
+          <input id="novo-nome" name="nome" type="text" required minlength="2" class="input-field" placeholder="Nome completo" />
+        </div>
+        <div>
+          <label class="field-label" for="novo-email">E-mail</label>
+          <input id="novo-email" name="email" type="email" required class="input-field" placeholder="nome@email.com" />
+        </div>
+        <div>
+          <label class="field-label" for="novo-senha">Senha inicial</label>
+          <input id="novo-senha" name="senha" type="text" required minlength="6" class="input-field" placeholder="Mínimo 6 caracteres" autocomplete="new-password" />
+        </div>
+        <div>
+          <label class="field-label" for="novo-role">Papel</label>
+          <select id="novo-role" name="role" class="input-field">
+            <option value="aluno">Aluno</option>
+            <option value="personal">Personal</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="novo-cref">CREF (só para personal)</label>
+          <input id="novo-cref" name="cref" type="text" maxlength="32" class="input-field" placeholder="Ex.: 128477-G/SP" />
+        </div>
+      </div>
+      <p class="text-xs text-zinc-500">
+        O novo usuário já nasce nesta academia. Outro admin só pode ser criado pela WBMonster.
+      </p>
+      <button type="submit" class="btn-primary">Criar usuário</button>
+    </form>
+  </section>
+
   <section aria-labelledby="lista-usuarios" class="space-y-4">
     <h2 id="lista-usuarios" class="text-xl font-bold tracking-tight text-white">
       Usuários da academia ({usuarios.length})
     </h2>
     {usuarios.length === 0 ? (
-      <div class="p-12 text-center bg-white/[0.02] border border-white/10 rounded-2xl text-zinc-400">
-        Nenhum usuário nesta academia.
-      </div>
+      <div class="empty-state text-zinc-400">Nenhum usuário nesta academia.</div>
     ) : (
       <ul class="grid gap-3 md:grid-cols-2">
         {usuarios.map((u) => (
-          <li class="bg-white/[0.03] border border-white/10 rounded-2xl p-5">
+          <li class="card space-y-4">
             <div class="flex items-start justify-between gap-3">
               <div>
                 <h3 class="font-bold text-white">{u.nome}</h3>
                 <p class="text-xs text-zinc-400">{u.email}</p>
               </div>
-              <span class="shrink-0 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-semibold text-zinc-200">
-                {u.role}
-              </span>
+              <span class="chip shrink-0">{u.role}</span>
             </div>
-            <p class="mt-3 text-xs text-zinc-500">
+            <p class="text-xs text-zinc-500">
               Desde {fmtData(u.createdAt)} • {u.ativo ? 'Ativo' : 'Inativo'}
+              {u.role === 'personal' && u.cref ? ` • CREF ${u.cref}` : ''}
             </p>
+
+            {u.role === 'aluno' && (
+              <form class="form-vincular space-y-2 border-t border-white/10 pt-4" data-aluno-id={u.id}>
+                <label class="field-label" for={`vincular-${u.id}`}>Personal do aluno</label>
+                <div class="flex gap-2">
+                  <select id={`vincular-${u.id}`} name="personalId" class="input-field">
+                    <option value="" selected={!u.personalId}>Sem personal</option>
+                    {personals.map((p) => (
+                      <option value={p.id} selected={u.personalId === p.id}>{p.nome}</option>
+                    ))}
+                  </select>
+                  <button type="submit" class="btn-secondary shrink-0">Vincular</button>
+                </div>
+              </form>
+            )}
+
+            {u.role !== 'admin' && (
+              <form class="form-editar space-y-3 border-t border-white/10 pt-4" data-user-id={u.id}>
+                <div>
+                  <label class="field-label" for={`nome-${u.id}`}>Nome</label>
+                  <input id={`nome-${u.id}`} name="nome" type="text" value={u.nome} required minlength="2" class="input-field" />
+                </div>
+                {u.role === 'personal' && (
+                  <div>
+                    <label class="field-label" for={`cref-${u.id}`}>CREF</label>
+                    <input id={`cref-${u.id}`} name="cref" type="text" maxlength="32" value={u.cref ?? ''} class="input-field" />
+                  </div>
+                )}
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="field-label" for={`ativo-${u.id}`}>Situação</label>
+                    <select id={`ativo-${u.id}`} name="ativo" class="input-field">
+                      <option value="true" selected={u.ativo}>Ativo</option>
+                      <option value="false" selected={!u.ativo}>Inativo</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for={`senha-${u.id}`}>Nova senha</label>
+                    <input id={`senha-${u.id}`} name="senha" type="text" minlength="6" class="input-field" placeholder="Manter a atual" autocomplete="new-password" />
+                  </div>
+                </div>
+                <button type="submit" class="btn-secondary">Salvar alterações</button>
+              </form>
+            )}
+            {u.role === 'admin' && (
+              <p class="border-t border-white/10 pt-4 text-xs text-zinc-500">
+                Admins só podem ser alterados pela WBMonster.
+              </p>
+            )}
           </li>
         ))}
       </ul>
     )}
   </section>
+
+  <script>
+    const msg = document.getElementById('msg-admin');
+    function mostrarMsg(texto: string, ok: boolean): void {
+      if (!msg) return;
+      msg.textContent = texto;
+      msg.classList.remove('hidden', 'text-emerald-300', 'text-red-300');
+      msg.classList.add(ok ? 'text-emerald-300' : 'text-red-300');
+    }
+    function msgErro(err: unknown): string {
+      return err instanceof Error ? err.message : 'Erro ao salvar';
+    }
+    async function enviar(url: string, dados: Record<string, unknown>): Promise<unknown> {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dados),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || 'Erro ao salvar');
+      return json;
+    }
+    document.getElementById('form-novo')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target as HTMLFormElement;
+      const dados = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
+      try {
+        await enviar('/api/admin/usuarios', dados);
+        mostrarMsg('Usuário criado. A página vai recarregar.', true);
+        setTimeout(() => window.location.reload(), 800);
+      } catch (err) {
+        mostrarMsg(msgErro(err), false);
+      }
+    });
+    document.querySelectorAll('.form-vincular').forEach((formEl) => {
+      const form = formEl as HTMLFormElement;
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const alunoId = form.dataset.alunoId as string;
+        const personalId = (new FormData(form).get('personalId') as string) || null;
+        try {
+          await enviar('/api/admin/vincular', { alunoId, personalId });
+          mostrarMsg('Vínculo atualizado.', true);
+        } catch (err) {
+          mostrarMsg(msgErro(err), false);
+        }
+      });
+    });
+    document.querySelectorAll('.form-editar').forEach((formEl) => {
+      const form = formEl as HTMLFormElement;
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const dados = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
+        const corpo: Record<string, unknown> = {
+          id: form.dataset.userId,
+          nome: dados.nome,
+          cref: dados.cref !== undefined ? (dados.cref || null) : undefined,
+          ativo: dados.ativo === 'true',
+        };
+        if (dados.senha) corpo.senha = dados.senha;
+        try {
+          const res = await fetch('/api/admin/usuarios', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(corpo),
+          });
+          const json = (await res.json().catch(() => ({}))) as { error?: string };
+          if (!res.ok) throw new Error(json.error || 'Erro ao salvar');
+          mostrarMsg('Alterações salvas.', true);
+        } catch (err) {
+          mostrarMsg(msgErro(err), false);
+        }
+      });
+    });
+  </script>
 </AppLayout>

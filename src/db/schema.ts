@@ -210,6 +210,42 @@ export const anamneses = pgTable(
   ],
 );
 
+// Fase 2 — Parte B: assinatura mensal da academia no Mercado Pago.
+// O preço NÃO está no código: vem de MP_PLAN_AMOUNT_CENTS (a definir).
+// A assinatura pertence a uma academia (tenant); o pagamento é da
+// academia, não do aluno individual.
+export const assinaturaStatusEnum = pgEnum('assinatura_status', [
+  'ATIVA',
+  'PENDENTE',
+  'VENCIDA',
+  'CANCELADA',
+]);
+
+export const assinaturaMetodoEnum = pgEnum('assinatura_metodo', ['PIX', 'CARTAO']);
+
+export const assinaturas = pgTable(
+  'assinaturas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id')
+      .notNull()
+      .references(() => academias.id, { onDelete: 'restrict' }),
+    status: assinaturaStatusEnum('status').notNull().default('PENDENTE'),
+    metodo: assinaturaMetodoEnum('metodo'),
+    referenciaExterna: varchar('referencia_externa', { length: 128 }).notNull(),
+    mpPaymentId: varchar('mp_payment_id', { length: 64 }),
+    mpPreapprovalId: varchar('mp_preapproval_id', { length: 64 }),
+    valorCentavos: integer('valor_centavos'),
+    proximaCobranca: date('proxima_cobranca'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('assinaturas_referencia_externa_key').on(t.referenciaExterna),
+    index('assinaturas_academia_id_idx').on(t.academiaId),
+  ],
+);
+
 export type Academia = typeof academias.$inferSelect;
 export type NewAcademia = typeof academias.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -218,3 +254,5 @@ export type Exercicio = typeof exercicios.$inferSelect;
 export type Treino = typeof treinos.$inferSelect;
 export type TreinoExercicio = typeof treinoExercicios.$inferSelect;
 export type Execucao = typeof execucoes.$inferSelect;
+export type Assinatura = typeof assinaturas.$inferSelect;
+export type NewAssinatura = typeof assinaturas.$inferInsert;

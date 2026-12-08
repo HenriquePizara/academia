@@ -2,7 +2,18 @@ import { defineMiddleware } from 'astro:middleware';
 import { getAuthUser } from './lib/auth';
 import { isAdmin, isTreinador } from './lib/tenant';
 
-const PUBLIC_PATHS = ['/', '/login', '/register', '/recuperar-senha', '/privacidade', '/termos', '/cookies'];
+const PUBLIC_PATHS = [
+  '/',
+  '/login',
+  '/register',
+  '/recuperar-senha',
+  '/privacidade',
+  '/termos',
+  '/cookies',
+  // Webhook do Mercado Pago: o MP chama sem sessão; a segurança é o
+  // fetch-back + x-signature dentro do handler, nunca o corpo sozinho.
+  '/api/webhooks/mercadopago',
+];
 const PUBLIC_API_PATHS = ['/api/auth/login', '/api/auth/register'];
 const PUBLIC_PREFIXES = ['/api/auth/login', '/api/auth/register'];
 

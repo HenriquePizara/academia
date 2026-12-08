@@ -1,5 +1,6 @@
 import { and, desc, eq, gte, inArray, isNull, or, sql as dsql } from 'drizzle-orm';
 import { db, schema } from '../db/client';
+import { hashPassword } from './auth';
 
 // Fase 1 — multi-academia: TODA query de negócio recebe academiaId e filtra
 // por ele. Nenhuma função aqui lista dados sem tenant. O único "vazamento"
@@ -313,6 +314,8 @@ export async function listarUsuariosDaAcademia(academiaId: string) {
       nome: schema.users.nome,
       email: schema.users.email,
       role: schema.users.role,
+      personalId: schema.users.personalId,
+      cref: schema.users.cref,
       ativo: schema.users.ativo,
       createdAt: schema.users.createdAt,
     })
@@ -604,4 +607,211 @@ export async function getCargaMuscularDoAluno(alunoId: string, academiaId: strin
     .where(inArray(schema.treinoExercicios.treinoId, treinoIds));
 
   return loadOfExercises(itens);
+}
+
+// ---------------------------------------------------------------------------
+// Fase 2 — Parte B: admin da academia com escrita + assinaturas (Mercado Pago)
+// ---------------------------------------------------------------------------
+
+/** Personals do tenant, para o formulário de vínculo do admin. */
+export async function listarPersonalsDaAcademia(academiaId: string) {
+  return db
+    .select({
+      id: schema.users.id,
+      nome: schema.users.nome,
+      email: schema.users.email,
+      cref: schema.users.cref,
+      ativo: schema.users.ativo,
+    })
+    .from(schema.users)
+    .where(and(eq(schema.users.academiaId, academiaId), eq(schema.users.role, 'personal')))
+    .orderBy(schema.users.nome);
+}
+
+export interface CriarUsuarioInput {
+  academiaId: string;
+  nome: string;
+  email: string;
+  senha: string;
+  role: 'personal' | 'aluno';
+  cref?: string;
+}
+
+/**
+ * Cria um personal ou aluno no tenant do admin. Admin NÃO se cria por
+ * aqui: outro admin só nasce pela WBMonster (criação manual).
+ */
+export async function criarUsuarioNoTenant(input: CriarUsuarioInput) {
+  const emailNorm = input.email.toLowerCase().trim();
+  const [existente] = await db
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(
+      and(eq(schema.users.email, emailNorm), eq(schema.users.academiaId, input.academiaId)),
+    )
+    .limit(1);
+  if (existente) throw new Error('E-mail já cadastrado nesta academia');
+
+  const senhaHash = await hashPassword(input.senha);
+  const [user] = await db
+    .insert(schema.users)
+    .values({
+      nome: input.nome.trim(),
+      email: emailNorm,
+      senhaHash,
+      role: input.role,
+      provider: 'email',
+      cref: input.cref?.trim() || null,
+      academiaId: input.academiaId,
+    })
+    .returning({
+      id: schema.users.id,
+      nome: schema.users.nome,
+      email: schema.users.email,
+      role: schema.users.role,
+      personalId: schema.users.personalId,
+      cref: schema.users.cref,
+      ativo: schema.users.ativo,
+      createdAt: schema.users.createdAt,
+    });
+  return user;
+}
+
+export interface AtualizarUsuarioInput {
+  academiaId: string;
+  id: string;
+  atorId: string;
+  nome?: string;
+  cref?: string | null;
+  ativo?: boolean;
+  senha?: string;
+}
+
+/**
+ * Atualiza nome, cref, ativo ou senha de um personal/aluno do tenant.
+ * Regras: admins não são editáveis por aqui (só pela WBMonster) e
+ * ninguém desativa a si mesmo.
+ */
+export async function atualizarUsuarioNoTenant(input: AtualizarUsuarioInput) {
+  const alvo = await getUsuarioDoTenant(input.id, input.academiaId);
+  if (!alvo) throw new Error('Usuário não encontrado nesta academia');
+  if (alvo.role === 'admin') {
+    throw new Error('Admins só podem ser alterados pela WBMonster');
+  }
+  if (input.ativo === false && input.id === input.atorId) {
+    throw new Error('Você não pode desativar a si mesmo');
+  }
+
+  const patch: Record<string, unknown> = { updatedAt: dsql`now()` };
+  if (input.nome !== undefined) patch.nome = input.nome.trim();
+  if (input.cref !== undefined) patch.cref = input.cref?.trim() || null;
+  if (input.ativo !== undefined) patch.ativo = input.ativo;
+  if (input.senha) patch.senhaHash = await hashPassword(input.senha);
+
+  const [atualizado] = await db
+    .update(schema.users)
+    .set(patch)
+    .where(and(eq(schema.users.id, input.id), eq(schema.users.academiaId, input.academiaId)))
+    .returning({
+      id: schema.users.id,
+      nome: schema.users.nome,
+      email: schema.users.email,
+      role: schema.users.role,
+      personalId: schema.users.personalId,
+      cref: schema.users.cref,
+      ativo: schema.users.ativo,
+      createdAt: schema.users.createdAt,
+    });
+  return atualizado;
+}
+
+export interface VincularInput {
+  academiaId: string;
+  alunoId: string;
+  personalId: string | null;
+}
+
+/**
+ * Vincula um aluno a um personal do MESMO tenant (ou desvincula, com
+ * personalId null). Aluno e personal fora do tenant são rejeitados.
+ */
+export async function vincularAlunoAPersonal(input: VincularInput) {
+  const aluno = await getUsuarioDoTenant(input.alunoId, input.academiaId);
+  if (!aluno || aluno.role !== 'aluno') {
+    throw new Error('Aluno não encontrado nesta academia');
+  }
+  if (input.personalId) {
+    const personal = await getUsuarioDoTenant(input.personalId, input.academiaId);
+    if (!personal || personal.role !== 'personal') {
+      throw new Error('Personal não encontrado nesta academia');
+    }
+  }
+
+  const [atualizado] = await db
+    .update(schema.users)
+    .set({ personalId: input.personalId, updatedAt: dsql`now()` })
+    .where(and(eq(schema.users.id, input.alunoId), eq(schema.users.academiaId, input.academiaId)))
+    .returning({
+      id: schema.users.id,
+      nome: schema.users.nome,
+      email: schema.users.email,
+      role: schema.users.role,
+      personalId: schema.users.personalId,
+      ativo: schema.users.ativo,
+    });
+  return atualizado;
+}
+
+// ---- Assinaturas (Mercado Pago) ----
+
+/** Assinatura mais recente da academia, ou null quando não há nenhuma. */
+export async function getAssinaturaDaAcademia(academiaId: string) {
+  const [row] = await db
+    .select()
+    .from(schema.assinaturas)
+    .where(eq(schema.assinaturas.academiaId, academiaId))
+    .orderBy(desc(schema.assinaturas.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Assinatura pela referência externa (join key com o Mercado Pago). */
+export async function getAssinaturaPorReferenciaExterna(referenciaExterna: string) {
+  const [row] = await db
+    .select()
+    .from(schema.assinaturas)
+    .where(eq(schema.assinaturas.referenciaExterna, referenciaExterna))
+    .limit(1);
+  return row ?? null;
+}
+
+export interface MarcarPagaInput {
+  referenciaExterna: string;
+  mpPaymentId?: string;
+  mpPreapprovalId?: string;
+  proximaCobranca?: string;
+}
+
+/** Marca a assinatura como ATIVA após pagamento/aprovação confirmados. */
+export async function marcarAssinaturaPaga(input: MarcarPagaInput) {
+  const patch: Record<string, unknown> = { status: 'ATIVA', updatedAt: dsql`now()` };
+  if (input.mpPaymentId) patch.mpPaymentId = input.mpPaymentId;
+  if (input.mpPreapprovalId) patch.mpPreapprovalId = input.mpPreapprovalId;
+  if (input.proximaCobranca) patch.proximaCobranca = input.proximaCobranca;
+  const [row] = await db
+    .update(schema.assinaturas)
+    .set(patch)
+    .where(eq(schema.assinaturas.referenciaExterna, input.referenciaExterna))
+    .returning();
+  return row ?? null;
+}
+
+/** Volta a assinatura para PENDENTE (pagamento recusado/expirado). */
+export async function marcarAssinaturaPendente(input: { referenciaExterna: string }) {
+  const [row] = await db
+    .update(schema.assinaturas)
+    .set({ status: 'PENDENTE', updatedAt: dsql`now()` })
+    .where(eq(schema.assinaturas.referenciaExterna, input.referenciaExterna))
+    .returning();
+  return row ?? null;
 }
