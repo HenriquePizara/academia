@@ -12,8 +12,8 @@ if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
 const alunoIdParam = Astro.url.searchParams.get('alunoId') || undefined;
 
 const [alunos, exercicios] = await Promise.all([
-  listarAlunosDoPersonal(user.id),
-  listarExerciciosCatalogo(),
+  listarAlunosDoPersonal(user.id, user.academiaId, user.role === 'admin'),
+  listarExerciciosCatalogo(undefined, user.academiaId),
 ]);
 
 const alunosOptions = alunos.map((a) => ({

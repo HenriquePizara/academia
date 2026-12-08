@@ -11,7 +11,7 @@ if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
 const { id } = Astro.params;
 if (!id) return Astro.redirect('/app/personal', 302);
 
-const dados = await getAlunoDetalhes(id, user.id);
+const dados = await getAlunoDetalhes(id, user.id, user.academiaId, user.role === 'admin');
 if (!dados) return Astro.redirect('/app/personal', 302);
 
 const { aluno, anamnese, treinos, ultimasExecucoes } = dados;

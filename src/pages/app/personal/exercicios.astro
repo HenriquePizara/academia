@@ -9,7 +9,7 @@ if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
 }
 
 const grupoParam = Astro.url.searchParams.get('grupo') || 'todos';
-const exercicios = await listarExerciciosCatalogo(grupoParam);
+const exercicios = await listarExerciciosCatalogo(grupoParam, user.academiaId);
 
 const grupos = [
   { id: 'todos', label: 'Todos' },

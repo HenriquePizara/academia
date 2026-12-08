@@ -9,7 +9,7 @@ if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
   return Astro.redirect('/app', 302);
 }
 
-const alunos = await listarAlunosDoPersonal(user.id);
+const alunos = await listarAlunosDoPersonal(user.id, user.academiaId, user.role === 'admin');
 
 const totalTreinos = alunos.reduce((acc, a) => acc + a.totalTreinos, 0);
 const comAnamnese = alunos.filter((a) => a.temAnamnese).length;

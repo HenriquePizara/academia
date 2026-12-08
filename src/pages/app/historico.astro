@@ -6,7 +6,7 @@ import { historicoExecucoes } from '../../lib/queries';
 const user = getAuthUser(Astro.cookies);
 if (!user) return Astro.redirect('/login', 302);
 
-const historico = await historicoExecucoes(user.id, 60);
+const historico = await historicoExecucoes(user.id, 60, user.academiaId);
 
 const fmt = (iso: string) =>
   new Date(iso + "T12:00:00Z").toLocaleDateString("pt-BR", {

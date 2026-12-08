@@ -5,7 +5,7 @@ import { db, schema } from '../src/db/client';
 const ALUNO_EMAIL = process.env.SEED_ALUNO_EMAIL ?? 'aluno@academia.wbmonster.com.br';
 
 const [aluno] = await db
-  .select({ id: schema.users.id })
+  .select({ id: schema.users.id, academiaId: schema.users.academiaId })
   .from(schema.users)
   .where(eq(schema.users.email, ALUNO_EMAIL.toLowerCase()))
   .limit(1);
@@ -33,6 +33,7 @@ const ciclo = ['Treino A — Peito e Tríceps', 'Treino B — Costas e Bíceps',
 const registros: {
   treinoId: string;
   alunoId: string;
+  academiaId: string;
   dataExecucao: string;
   concluido: boolean;
   cargaReal: string;
@@ -66,6 +67,7 @@ for (let semana = 6; semana >= 0; semana -= 1) {
     registros.push({
       treinoId: treino.id,
       alunoId: aluno.id,
+      academiaId: aluno.academiaId,
       dataExecucao: data,
       concluido: true,
       cargaReal: String(carga),
@@ -95,12 +97,12 @@ const anamnese = {
 
 await db
   .insert(schema.anamneses)
-  .values({ alunoId: aluno.id, respostas: anamnese })
+  .values({ alunoId: aluno.id, academiaId: aluno.academiaId, respostas: anamnese })
   .onConflictDoUpdate({ target: schema.anamneses.alunoId, set: { respostas: anamnese } });
 
 await db
   .insert(schema.consentimentos)
-  .values({ userId: aluno.id, tipo: 'anamnese', versao: '1.0' })
+  .values({ userId: aluno.id, academiaId: aluno.academiaId, tipo: 'anamnese', versao: '1.0' })
   .onConflictDoNothing();
 
 console.log('Historico:', inseridos, 'sessoes inseridas');

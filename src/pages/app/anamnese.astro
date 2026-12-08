@@ -7,7 +7,7 @@ import { getAnamnese } from '../../lib/queries';
 const user = getAuthUser(Astro.cookies);
 if (!user) return Astro.redirect('/login', 302);
 
-const anamnese = await getAnamnese(user.id);
+const anamnese = await getAnamnese(user.id, user.academiaId);
 const respostas = (anamnese?.respostas ?? null) as Record<string, string> | null;
 
 const preenchida = Boolean(respostas?.objetivo && respostas?.nivelTreino);

@@ -17,8 +17,8 @@ export const GET: APIRoute = async ({ cookies }) => {
   const user = getAuthUser(cookies);
   if (!user) return Response.json({ error: 'Não autenticado' }, { status: 401 });
 
-  const historico = await historicoExecucoes(user.id, 30);
-  const metricas = await metricasEvolucao(user.id, 8);
+  const historico = await historicoExecucoes(user.id, 30, user.academiaId);
+  const metricas = await metricasEvolucao(user.id, 8, user.academiaId);
 
   return Response.json({
     historico: historico.map((h) => ({ ...h, cargaReal: h.cargaReal ? Number(h.cargaReal) : null })),
@@ -51,7 +51,13 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   const [treino] = await db
     .select({ id: schema.treinos.id, alunoId: schema.treinos.alunoId })
     .from(schema.treinos)
-    .where(and(eq(schema.treinos.id, treinoId), eq(schema.treinos.alunoId, user.id)))
+    .where(
+      and(
+        eq(schema.treinos.id, treinoId),
+        eq(schema.treinos.alunoId, user.id),
+        eq(schema.treinos.academiaId, user.academiaId),
+      ),
+    )
     .limit(1);
   if (!treino) return Response.json({ error: 'Treino não encontrado' }, { status: 404 });
 
@@ -61,6 +67,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
     .values({
       treinoId,
       alunoId: user.id,
+      academiaId: user.academiaId,
       dataExecucao: data,
       concluido,
       cargaReal: cargaReal === null || cargaReal === undefined ? null : String(cargaReal),
@@ -77,6 +84,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
         and(
           eq(schema.execucoes.treinoId, treinoId),
           eq(schema.execucoes.alunoId, user.id),
+          eq(schema.execucoes.academiaId, user.academiaId),
           eq(schema.execucoes.dataExecucao, data),
         ),
       )

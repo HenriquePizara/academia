@@ -16,7 +16,7 @@ const AnamneseSchema = z.object({
 export const GET: APIRoute = async ({ cookies }) => {
   const user = getAuthUser(cookies);
   if (!user) return Response.json({ error: 'Não autenticado' }, { status: 401 });
-  const anamnese = await getAnamnese(user.id);
+  const anamnese = await getAnamnese(user.id, user.academiaId);
   return Response.json({ anamnese: anamnese ? { respostas: anamnese.respostas, updatedAt: anamnese.updatedAt } : null });
 };
 
@@ -40,6 +40,6 @@ export const PUT: APIRoute = async ({ cookies, request }) => {
   }
 
   const { consentimento, ...respostas } = parsed.data;
-  const row = await salvarAnamnese(user.id, respostas);
+  const row = await salvarAnamnese(user.id, respostas, user.academiaId);
   return Response.json({ ok: true, updatedAt: row?.updatedAt ?? null });
 };

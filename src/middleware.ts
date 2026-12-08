@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { getAuthUser } from './lib/auth';
+import { isAdmin, isTreinador } from './lib/tenant';
 
 const PUBLIC_PATHS = ['/', '/login', '/register', '/recuperar-senha', '/privacidade', '/termos', '/cookies'];
 const PUBLIC_API_PATHS = ['/api/auth/login', '/api/auth/register'];
@@ -34,11 +35,22 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   context.locals.user = user;
 
-  const isTrainer = user.role === 'personal' || user.role === 'admin';
+  // Rota exclusiva do admin da academia (Fase 1: painel só de leitura).
+  if (pathname.startsWith('/app/admin') || pathname.startsWith('/api/admin')) {
+    if (!isAdmin(user)) {
+      if (pathname.startsWith('/api/')) {
+        return new Response(JSON.stringify({ error: 'Acesso restrito ao admin da academia' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return context.redirect('/app', 302);
+    }
+  }
 
-  // Guardrail de rotas exclusivas do personal
+  // Guardrail de rotas exclusivas do personal (admin também é treinador).
   if (pathname.startsWith('/app/personal') || pathname.startsWith('/api/personal')) {
-    if (!isTrainer) {
+    if (!isTreinador(user)) {
       if (pathname.startsWith('/api/')) {
         return new Response(JSON.stringify({ error: 'Acesso restrito a treinadores' }), {
           status: 403,
@@ -49,9 +61,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
     }
   }
 
-  // Redireciona personal da rota geral /app diretamente para /app/personal
-  if (pathname === '/app' && isTrainer) {
-    return context.redirect('/app/personal', 302);
+  // /app redireciona por papel: admin -> /app/admin, personal -> /app/personal.
+  if (pathname === '/app') {
+    if (isAdmin(user)) return context.redirect('/app/admin', 302);
+    if (isTreinador(user)) return context.redirect('/app/personal', 302);
   }
 
   return next();

@@ -9,7 +9,7 @@ import { db, schema } from '../../../db/client';
 const user = getAuthUser(Astro.cookies);
 if (!user) return Astro.redirect('/login', 302);
 
-const resultado = await getTreinoCompleto(Astro.params.id ?? "", user.id);
+const resultado = await getTreinoCompleto(Astro.params.id ?? "", user.id, user.academiaId);
 if (!resultado) return Astro.redirect('/app', 302);
 
 const { treino, itens, personal, ultimaExecucao } = resultado;
@@ -21,6 +21,7 @@ const [registroHoje] = await db
     and(
       eq(schema.execucoes.treinoId, treino.id),
       eq(schema.execucoes.alunoId, user.id),
+      eq(schema.execucoes.academiaId, user.academiaId),
       eq(schema.execucoes.dataExecucao, hojeISO()),
       eq(schema.execucoes.concluido, true),
     ),

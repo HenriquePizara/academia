@@ -2,6 +2,7 @@ import "dotenv/config";
 import { eq } from 'drizzle-orm';
 import { db, schema } from '../src/db/client';
 import { hashPassword } from '../src/lib/auth';
+import { ensureAcademiaPadrao } from '../src/lib/tenant';
 
 const EXERCICIOS = [
   ['Supino reto com barra', 'peito', 'Escápulas retraídas, controle na descida até 2 segundos.'],
@@ -100,14 +101,17 @@ const TREINOS: TreinoSeed[] = [
 
 const ALUNO_EMAIL = process.env.SEED_ALUNO_EMAIL ?? 'aluno@academia.wbmonster.com.br';
 const ALUNO_SENHA = process.env.SEED_ALUNO_SENHA ?? 'academia2026';
+const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@academia.wbmonster.com.br';
+const ADMIN_SENHA = process.env.SEED_ADMIN_SENHA ?? 'academia2026';
 const PERSONAL_EMAIL = process.env.SEED_PERSONAL_EMAIL ?? 'personal@academia.wbmonster.com.br';
 const PERSONAL_SENHA = process.env.SEED_PERSONAL_SENHA ?? 'academia2026';
 
 async function upsertUser(dados: {
   email: string;
   nome: string;
-  role: 'aluno' | 'personal';
+  role: 'aluno' | 'personal' | 'admin';
   senha: string;
+  academiaId: string;
   cref?: string;
 }) {
   const email = dados.email.toLowerCase();
@@ -120,7 +124,7 @@ async function upsertUser(dados: {
   if (existente) {
     await db
       .update(schema.users)
-      .set({ nome: dados.nome, role: dados.role, senhaHash, ativo: true })
+      .set({ nome: dados.nome, role: dados.role, senhaHash, ativo: true, academiaId: dados.academiaId })
       .where(eq(schema.users.id, existente.id));
     return existente.id;
   }
@@ -133,16 +137,21 @@ async function upsertUser(dados: {
       senhaHash,
       provider: 'email',
       cref: dados.cref,
+      academiaId: dados.academiaId,
     })
     .returning({ id: schema.users.id });
   return novo.id;
 }
+
+// Academia padrão (tenant único dos dados atuais). Idempotente.
+const academiaId = await ensureAcademiaPadrao();
 
 const personalId = await upsertUser({
   email: PERSONAL_EMAIL,
   nome: 'Carlos Ribeiro',
   role: 'personal',
   senha: PERSONAL_SENHA,
+  academiaId,
   cref: '128477-G/SP',
 });
 const alunoId = await upsertUser({
@@ -150,6 +159,14 @@ const alunoId = await upsertUser({
   nome: 'Ana Paula Souza',
   role: 'aluno',
   senha: ALUNO_SENHA,
+  academiaId,
+});
+const adminId = await upsertUser({
+  email: ADMIN_EMAIL,
+  nome: 'Admin Academia',
+  role: 'admin',
+  senha: ADMIN_SENHA,
+  academiaId,
 });
 
 await db
@@ -170,7 +187,7 @@ for (const [nome, grupo, descricao] of EXERCICIOS) {
   }
   const [novo] = await db
     .insert(schema.exercicios)
-    .values({ nome, grupoMuscular: grupo, descricao, ownerId: personalId })
+    .values({ nome, grupoMuscular: grupo, descricao, ownerId: personalId, academiaId })
     .returning({ id: schema.exercicios.id });
   catalogo.set(nome, novo.id);
 }
@@ -190,6 +207,7 @@ for (const treino of TREINOS) {
       observacoes: treino.observacoes,
       personalId,
       alunoId,
+      academiaId,
     })
     .returning({ id: schema.treinos.id });
 
@@ -213,11 +231,12 @@ const treinos = await db.select({ id: schema.treinos.id }).from(schema.treinos);
 const itens = await db.select({ id: schema.treinoExercicios.id }).from(schema.treinoExercicios);
 
 console.log('Seed concluido:', {
-  usuarios: 2,
+  usuarios: 3,
   exercicios: exercicios.length,
   treinos: treinos.length,
   itensTreino: itens.length,
 });
 console.log('Aluno:', ALUNO_EMAIL, '/', ALUNO_SENHA);
 console.log('Personal:', PERSONAL_EMAIL, '/', PERSONAL_SENHA);
+console.log('Admin:', ADMIN_EMAIL, '/', ADMIN_SENHA);
 process.exit(0);

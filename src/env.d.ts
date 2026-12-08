@@ -7,6 +7,7 @@ declare namespace App {
       email: string;
       nome: string;
       role: 'admin' | 'personal' | 'aluno';
+      academiaId: string;
     };
   }
 }

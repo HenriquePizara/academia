@@ -12,9 +12,9 @@ const user = getAuthUser(Astro.cookies);
 if (!user) return Astro.redirect('/login', 302);
 
 const [metricas, historico, cargaMuscular] = await Promise.all([
-  metricasEvolucao(user.id, 8),
-  historicoExecucoes(user.id, 365),
-  getCargaMuscularDoAluno(user.id),
+  metricasEvolucao(user.id, 8, user.academiaId),
+  historicoExecucoes(user.id, 365, user.academiaId),
+  getCargaMuscularDoAluno(user.id, user.academiaId),
 ]);
 
 const semanaAtual = metricas.semanas[metricas.semanas.length - 1] ?? { sessoes: 0, volume: 0 };

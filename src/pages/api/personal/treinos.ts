@@ -46,6 +46,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
     const res = await salvarTreinoComExercicios({
       ...parsed.data,
       personalId: user.id,
+      academiaId: user.academiaId,
     });
     return Response.json({ success: true, treinoId: res.id }, { status: 200 });
   } catch (err: any) {
@@ -65,7 +66,7 @@ export const DELETE: APIRoute = async ({ cookies, request }) => {
   if (!id) return Response.json({ error: 'ID do treino é obrigatório' }, { status: 400 });
 
   try {
-    const res = await excluirTreino(id, user.id);
+    const res = await excluirTreino(id, user.id, user.academiaId);
     if (!res) return Response.json({ error: 'Treino não encontrado' }, { status: 404 });
     return Response.json({ success: true, id: res.id });
   } catch (err: any) {

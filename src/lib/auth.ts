@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import type { AstroCookies } from 'astro';
+import { DEFAULT_ACADEMIA_ID, type Role } from './tenant';
 
 const JWT_SECRET =
   process.env.JWT_SECRET ?? 'dev-secret-troque-em-producao-com-64-caracteres';
@@ -12,7 +13,10 @@ export interface AuthUser {
   id: string;
   email: string;
   nome: string;
-  role: 'admin' | 'personal' | 'aluno';
+  role: Role;
+  /** Tenant do usuário. Tokens antigos (pré-multi-academia) não trazem o
+   * campo e caem na academia padrão, para não derrubar sessões ativas. */
+  academiaId: string;
 }
 
 export async function hashPassword(senha: string): Promise<string> {
@@ -25,7 +29,7 @@ export async function comparePassword(senha: string, hash: string): Promise<bool
 
 export function signToken(user: AuthUser): string {
   return jwt.sign(
-    { email: user.email, nome: user.nome, role: user.role },
+    { email: user.email, nome: user.nome, role: user.role, academiaId: user.academiaId },
     JWT_SECRET,
     { subject: user.id, expiresIn: TOKEN_EXPIRATION },
   );
@@ -36,7 +40,8 @@ export function verifyToken(token: string): AuthUser | null {
     const payload = jwt.verify(token, JWT_SECRET) as jwt.JwtPayload & {
       email: string;
       nome: string;
-      role: AuthUser['role'];
+      role: Role;
+      academiaId?: string;
     };
     if (!payload.sub || !payload.email) return null;
     return {
@@ -44,6 +49,7 @@ export function verifyToken(token: string): AuthUser | null {
       email: payload.email,
       nome: payload.nome,
       role: payload.role,
+      academiaId: payload.academiaId ?? DEFAULT_ACADEMIA_ID,
     };
   } catch {
     return null;

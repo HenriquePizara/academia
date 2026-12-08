@@ -1,8 +1,9 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db, schema } from '../../../db/client';
 import { hashPassword, signToken, setAuthCookie } from '../../../lib/auth';
+import { ensureAcademiaPadrao } from '../../../lib/tenant';
 
 const RegisterSchema = z.object({
   nome: z.string().min(2, 'Nome deve ter pelo menos 2 caracteres').max(255),
@@ -30,10 +31,12 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const { nome, email, senha, role } = parsed.data;
   const emailNorm = email.toLowerCase().trim();
 
+  const academiaId = await ensureAcademiaPadrao();
+
   const [existing] = await db
     .select({ id: schema.users.id })
     .from(schema.users)
-    .where(eq(schema.users.email, emailNorm))
+    .where(and(eq(schema.users.email, emailNorm), eq(schema.users.academiaId, academiaId)))
     .limit(1);
 
   if (existing) {
@@ -44,14 +47,14 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
   const [user] = await db
     .insert(schema.users)
-    .values({ nome: nome.trim(), email: emailNorm, senhaHash, role, provider: 'email' })
+    .values({ nome: nome.trim(), email: emailNorm, senhaHash, role, provider: 'email', academiaId })
     .returning();
 
-  const token = signToken({ id: user.id, email: user.email, nome: user.nome, role: user.role });
+  const token = signToken({ id: user.id, email: user.email, nome: user.nome, role: user.role, academiaId });
   setAuthCookie(cookies, token);
 
   return Response.json(
-    { user: { id: user.id, email: user.email, nome: user.nome, role: user.role } },
+    { user: { id: user.id, email: user.email, nome: user.nome, role: user.role, academiaId } },
     { status: 201 },
   );
 };

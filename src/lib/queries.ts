@@ -1,6 +1,13 @@
 import { and, desc, eq, gte, inArray, isNull, or, sql as dsql } from 'drizzle-orm';
 import { db, schema } from '../db/client';
 
+// Fase 1 — multi-academia: TODA query de negócio recebe academiaId e filtra
+// por ele. Nenhuma função aqui lista dados sem tenant. O único "vazamento"
+// intencional e pré-existente é o aluno sem personal vinculado, visível a
+// qualquer personal — agora restrito ao mesmo tenant (ver
+// listarAlunosDoPersonal). Treino_exercicios não tem academiaId própria:
+// o tenant vem do treino, validado em salvarTreinoComExercicios.
+
 export const GRUPO_LABEL: Record<string, string> = {
   peito: 'Peito',
   costas: 'Costas',
@@ -22,11 +29,27 @@ export function num(v: string | number | null): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export async function getTreinoCompleto(treinoId: string, alunoId: string) {
+/** Busca um usuário só se ele pertencer ao tenant informado. */
+export async function getUsuarioDoTenant(userId: string, academiaId: string) {
+  const [row] = await db
+    .select()
+    .from(schema.users)
+    .where(and(eq(schema.users.id, userId), eq(schema.users.academiaId, academiaId)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function getTreinoCompleto(treinoId: string, alunoId: string, academiaId: string) {
   const [treino] = await db
     .select()
     .from(schema.treinos)
-    .where(and(eq(schema.treinos.id, treinoId), eq(schema.treinos.alunoId, alunoId)))
+    .where(
+      and(
+        eq(schema.treinos.id, treinoId),
+        eq(schema.treinos.alunoId, alunoId),
+        eq(schema.treinos.academiaId, academiaId),
+      ),
+    )
     .limit(1);
 
   if (!treino) return null;
@@ -53,7 +76,9 @@ export async function getTreinoCompleto(treinoId: string, alunoId: string) {
   const [personal] = await db
     .select({ nome: schema.users.nome, cref: schema.users.cref })
     .from(schema.users)
-    .where(eq(schema.users.id, treino.personalId))
+    .where(
+      and(eq(schema.users.id, treino.personalId), eq(schema.users.academiaId, academiaId)),
+    )
     .limit(1);
 
   const [ultima] = await db
@@ -63,14 +88,20 @@ export async function getTreinoCompleto(treinoId: string, alunoId: string) {
       concluido: schema.execucoes.concluido,
     })
     .from(schema.execucoes)
-    .where(and(eq(schema.execucoes.treinoId, treinoId), eq(schema.execucoes.alunoId, alunoId)))
+    .where(
+      and(
+        eq(schema.execucoes.treinoId, treinoId),
+        eq(schema.execucoes.alunoId, alunoId),
+        eq(schema.execucoes.academiaId, academiaId),
+      ),
+    )
     .orderBy(desc(schema.execucoes.dataExecucao))
     .limit(1);
 
   return { treino, itens, personal: personal ?? null, ultimaExecucao: ultima ?? null };
 }
 
-export async function listarTreinosDoAluno(alunoId: string) {
+export async function listarTreinosDoAluno(alunoId: string, academiaId: string) {
   const treinos = await db
     .select({
       id: schema.treinos.id,
@@ -80,7 +111,7 @@ export async function listarTreinosDoAluno(alunoId: string) {
     })
     .from(schema.treinos)
     .innerJoin(schema.users, eq(schema.users.id, schema.treinos.personalId))
-    .where(eq(schema.treinos.alunoId, alunoId))
+    .where(and(eq(schema.treinos.alunoId, alunoId), eq(schema.treinos.academiaId, academiaId)))
     .orderBy(schema.treinos.createdAt);
 
   if (treinos.length === 0) return [];
@@ -94,7 +125,12 @@ export async function listarTreinosDoAluno(alunoId: string) {
       cargaReal: schema.execucoes.cargaReal,
     })
     .from(schema.execucoes)
-    .where(inArray(schema.execucoes.treinoId, ids))
+    .where(
+      and(
+        inArray(schema.execucoes.treinoId, ids),
+        eq(schema.execucoes.academiaId, academiaId),
+      ),
+    )
     .orderBy(desc(schema.execucoes.dataExecucao));
 
   const today = hojeISO();
@@ -112,7 +148,9 @@ export async function listarTreinosDoAluno(alunoId: string) {
   });
 }
 
-export async function historicoExecucoes(alunoId: string, limite = 30) {
+export async function historicoExecucoes(alunoId: string, limite = 30, academiaId?: string) {
+  const condicoes = [eq(schema.execucoes.alunoId, alunoId)];
+  if (academiaId) condicoes.push(eq(schema.execucoes.academiaId, academiaId));
   return db
     .select({
       id: schema.execucoes.id,
@@ -125,16 +163,22 @@ export async function historicoExecucoes(alunoId: string, limite = 30) {
     })
     .from(schema.execucoes)
     .innerJoin(schema.treinos, eq(schema.treinos.id, schema.execucoes.treinoId))
-    .where(eq(schema.execucoes.alunoId, alunoId))
+    .where(and(...condicoes))
     .orderBy(desc(schema.execucoes.dataExecucao), desc(schema.execucoes.createdAt))
     .limit(limite);
 }
 
-export async function metricasEvolucao(alunoId: string, semanas = 8) {
+export async function metricasEvolucao(alunoId: string, semanas = 8, academiaId?: string) {
   const hoje = new Date();
   const inicio = new Date(hoje);
   inicio.setDate(inicio.getDate() - 7 * semanas - 3);
   const inicioISO = inicio.toISOString().slice(0, 10);
+
+  const condicoes = [
+    eq(schema.execucoes.alunoId, alunoId),
+    gte(schema.execucoes.dataExecucao, inicioISO),
+  ];
+  if (academiaId) condicoes.push(eq(schema.execucoes.academiaId, academiaId));
 
   const execucoes = await db
     .select({
@@ -146,7 +190,7 @@ export async function metricasEvolucao(alunoId: string, semanas = 8) {
     })
     .from(schema.execucoes)
     .innerJoin(schema.treinos, eq(schema.treinos.id, schema.execucoes.treinoId))
-    .where(and(eq(schema.execucoes.alunoId, alunoId), gte(schema.execucoes.dataExecucao, inicioISO)))
+    .where(and(...condicoes))
     .orderBy(schema.execucoes.dataExecucao);
 
   const concluidas = execucoes.filter((e) => e.concluido);
@@ -232,19 +276,27 @@ export async function metricasEvolucao(alunoId: string, semanas = 8) {
   };
 }
 
-export async function getAnamnese(alunoId: string) {
+export async function getAnamnese(alunoId: string, academiaId: string) {
   const [row] = await db
     .select()
     .from(schema.anamneses)
-    .where(eq(schema.anamneses.alunoId, alunoId))
+    .where(
+      and(eq(schema.anamneses.alunoId, alunoId), eq(schema.anamneses.academiaId, academiaId)),
+    )
     .limit(1);
   return row ?? null;
 }
 
-export async function salvarAnamnese(alunoId: string, respostas: Record<string, string>) {
+export async function salvarAnamnese(
+  alunoId: string,
+  respostas: Record<string, string>,
+  academiaId: string,
+) {
+  const aluno = await getUsuarioDoTenant(alunoId, academiaId);
+  if (!aluno || aluno.role !== 'aluno') throw new Error('Aluno não encontrado nesta academia');
   const [row] = await db
     .insert(schema.anamneses)
-    .values({ alunoId, respostas })
+    .values({ alunoId, academiaId, respostas })
     .onConflictDoUpdate({
       target: schema.anamneses.alunoId,
       set: { respostas, updatedAt: dsql`now()` },
@@ -253,7 +305,37 @@ export async function salvarAnamnese(alunoId: string, respostas: Record<string, 
   return row;
 }
 
-export async function listarAlunosDoPersonal(personalId: string) {
+/** Lista de usuários do tenant, para o painel do admin (só leitura). */
+export async function listarUsuariosDaAcademia(academiaId: string) {
+  return db
+    .select({
+      id: schema.users.id,
+      nome: schema.users.nome,
+      email: schema.users.email,
+      role: schema.users.role,
+      ativo: schema.users.ativo,
+      createdAt: schema.users.createdAt,
+    })
+    .from(schema.users)
+    .where(eq(schema.users.academiaId, academiaId))
+    .orderBy(schema.users.role, schema.users.nome);
+}
+
+export async function listarAlunosDoPersonal(
+  personalId: string,
+  academiaId: string,
+  isAdmin = false,
+) {
+  // Admin: todos os alunos do tenant. Personal: só os próprios alunos e os
+  // ainda sem personal vinculado (regra pré-existente, agora dentro do tenant).
+  const condicaoVinculo = isAdmin
+    ? undefined
+    : or(eq(schema.users.personalId, personalId), isNull(schema.users.personalId));
+  const condicoes = [
+    eq(schema.users.role, 'aluno'),
+    eq(schema.users.academiaId, academiaId),
+    ...(condicaoVinculo ? [condicaoVinculo] : []),
+  ];
   const alunos = await db
     .select({
       id: schema.users.id,
@@ -263,12 +345,7 @@ export async function listarAlunosDoPersonal(personalId: string) {
       createdAt: schema.users.createdAt,
     })
     .from(schema.users)
-    .where(
-      and(
-        eq(schema.users.role, 'aluno'),
-        or(eq(schema.users.personalId, personalId), isNull(schema.users.personalId)),
-      ),
-    )
+    .where(and(...condicoes))
     .orderBy(schema.users.nome);
 
   if (alunos.length === 0) return [];
@@ -279,7 +356,12 @@ export async function listarAlunosDoPersonal(personalId: string) {
     db
       .select({ alunoId: schema.anamneses.alunoId, updatedAt: schema.anamneses.updatedAt })
       .from(schema.anamneses)
-      .where(inArray(schema.anamneses.alunoId, alunoIds)),
+      .where(
+        and(
+          inArray(schema.anamneses.alunoId, alunoIds),
+          eq(schema.anamneses.academiaId, academiaId),
+        ),
+      ),
     db
       .select({
         id: schema.treinos.id,
@@ -287,7 +369,12 @@ export async function listarAlunosDoPersonal(personalId: string) {
         nome: schema.treinos.nome,
       })
       .from(schema.treinos)
-      .where(inArray(schema.treinos.alunoId, alunoIds)),
+      .where(
+        and(
+          inArray(schema.treinos.alunoId, alunoIds),
+          eq(schema.treinos.academiaId, academiaId),
+        ),
+      ),
     db
       .select({
         alunoId: schema.execucoes.alunoId,
@@ -295,7 +382,12 @@ export async function listarAlunosDoPersonal(personalId: string) {
         concluido: schema.execucoes.concluido,
       })
       .from(schema.execucoes)
-      .where(inArray(schema.execucoes.alunoId, alunoIds))
+      .where(
+        and(
+          inArray(schema.execucoes.alunoId, alunoIds),
+          eq(schema.execucoes.academiaId, academiaId),
+        ),
+      )
       .orderBy(desc(schema.execucoes.dataExecucao)),
   ]);
 
@@ -316,7 +408,21 @@ export async function listarAlunosDoPersonal(personalId: string) {
   });
 }
 
-export async function getAlunoDetalhes(alunoId: string, personalId: string) {
+export async function getAlunoDetalhes(
+  alunoId: string,
+  personalId: string,
+  academiaId: string,
+  isAdmin = false,
+) {
+  const condicaoVinculo = isAdmin
+    ? undefined
+    : or(eq(schema.users.personalId, personalId), isNull(schema.users.personalId));
+  const condicoes = [
+    eq(schema.users.id, alunoId),
+    eq(schema.users.role, 'aluno'),
+    eq(schema.users.academiaId, academiaId),
+    ...(condicaoVinculo ? [condicaoVinculo] : []),
+  ];
   const [aluno] = await db
     .select({
       id: schema.users.id,
@@ -327,13 +433,7 @@ export async function getAlunoDetalhes(alunoId: string, personalId: string) {
       createdAt: schema.users.createdAt,
     })
     .from(schema.users)
-    .where(
-      and(
-        eq(schema.users.id, alunoId),
-        eq(schema.users.role, 'aluno'),
-        or(eq(schema.users.personalId, personalId), isNull(schema.users.personalId)),
-      ),
-    )
+    .where(and(...condicoes))
     .limit(1);
 
   if (!aluno) return null;
@@ -342,10 +442,12 @@ export async function getAlunoDetalhes(alunoId: string, personalId: string) {
     db
       .select()
       .from(schema.anamneses)
-      .where(eq(schema.anamneses.alunoId, alunoId))
+      .where(
+        and(eq(schema.anamneses.alunoId, alunoId), eq(schema.anamneses.academiaId, academiaId)),
+      )
       .limit(1),
-    listarTreinosDoAluno(alunoId),
-    historicoExecucoes(alunoId, 10),
+    listarTreinosDoAluno(alunoId, academiaId),
+    historicoExecucoes(alunoId, 10, academiaId),
   ]);
 
   return {
@@ -356,16 +458,16 @@ export async function getAlunoDetalhes(alunoId: string, personalId: string) {
   };
 }
 
-export async function listarExerciciosCatalogo(grupo?: string) {
-  const q = db.select().from(schema.exercicios);
-
+export async function listarExerciciosCatalogo(grupo: string | undefined, academiaId: string) {
+  const condicoes = [eq(schema.exercicios.academiaId, academiaId)];
   if (grupo && grupo !== 'todos') {
-    return q
-      .where(eq(schema.exercicios.grupoMuscular, grupo as any))
-      .orderBy(schema.exercicios.nome);
+    condicoes.push(eq(schema.exercicios.grupoMuscular, grupo as any));
   }
-
-  return q.orderBy(schema.exercicios.grupoMuscular, schema.exercicios.nome);
+  return db
+    .select()
+    .from(schema.exercicios)
+    .where(and(...condicoes))
+    .orderBy(schema.exercicios.grupoMuscular, schema.exercicios.nome);
 }
 
 export interface SalvarTreinoInput {
@@ -373,6 +475,7 @@ export interface SalvarTreinoInput {
   nome: string;
   alunoId: string;
   personalId: string;
+  academiaId: string;
   observacoes?: string | null;
   itens: Array<{
     exercicioId: string;
@@ -385,6 +488,28 @@ export interface SalvarTreinoInput {
 }
 
 export async function salvarTreinoComExercicios(dados: SalvarTreinoInput) {
+  // Validação de tenant antes de qualquer escrita: aluno e exercícios têm
+  // que pertencer à academia de quem está prescrevendo.
+  const aluno = await getUsuarioDoTenant(dados.alunoId, dados.academiaId);
+  if (!aluno || aluno.role !== 'aluno') {
+    throw new Error('Aluno não encontrado ou fora da sua academia');
+  }
+  const exercicioIds = [...new Set(dados.itens.map((i) => i.exercicioId))];
+  if (exercicioIds.length > 0) {
+    const exercicios = await db
+      .select({ id: schema.exercicios.id })
+      .from(schema.exercicios)
+      .where(
+        and(
+          inArray(schema.exercicios.id, exercicioIds),
+          eq(schema.exercicios.academiaId, dados.academiaId),
+        ),
+      );
+    if (exercicios.length !== exercicioIds.length) {
+      throw new Error('Exercício não encontrado ou fora da sua academia');
+    }
+  }
+
   let treinoId = dados.id;
 
   if (treinoId) {
@@ -396,7 +521,13 @@ export async function salvarTreinoComExercicios(dados: SalvarTreinoInput) {
         observacoes: dados.observacoes ?? null,
         updatedAt: dsql`now()`,
       })
-      .where(and(eq(schema.treinos.id, treinoId), eq(schema.treinos.personalId, dados.personalId)))
+      .where(
+        and(
+          eq(schema.treinos.id, treinoId),
+          eq(schema.treinos.personalId, dados.personalId),
+          eq(schema.treinos.academiaId, dados.academiaId),
+        ),
+      )
       .returning();
 
     if (!atualizado) throw new Error('Treino não encontrado ou não autorizado');
@@ -411,6 +542,7 @@ export async function salvarTreinoComExercicios(dados: SalvarTreinoInput) {
         nome: dados.nome,
         alunoId: dados.alunoId,
         personalId: dados.personalId,
+        academiaId: dados.academiaId,
         observacoes: dados.observacoes ?? null,
       })
       .returning();
@@ -435,21 +567,27 @@ export async function salvarTreinoComExercicios(dados: SalvarTreinoInput) {
   return { id: treinoId };
 }
 
-export async function excluirTreino(treinoId: string, personalId: string) {
+export async function excluirTreino(treinoId: string, personalId: string, academiaId: string) {
   const [removido] = await db
     .delete(schema.treinos)
-    .where(and(eq(schema.treinos.id, treinoId), eq(schema.treinos.personalId, personalId)))
+    .where(
+      and(
+        eq(schema.treinos.id, treinoId),
+        eq(schema.treinos.personalId, personalId),
+        eq(schema.treinos.academiaId, academiaId),
+      ),
+    )
     .returning({ id: schema.treinos.id });
   return removido ?? null;
 }
 
-export async function getCargaMuscularDoAluno(alunoId: string) {
+export async function getCargaMuscularDoAluno(alunoId: string, academiaId: string) {
   const { loadOfExercises } = await import('./muscles');
 
   const treinos = await db
     .select({ id: schema.treinos.id })
     .from(schema.treinos)
-    .where(eq(schema.treinos.alunoId, alunoId));
+    .where(and(eq(schema.treinos.alunoId, alunoId), eq(schema.treinos.academiaId, academiaId)));
 
   if (treinos.length === 0) return {};
 
@@ -467,5 +605,3 @@ export async function getCargaMuscularDoAluno(alunoId: string) {
 
   return loadOfExercises(itens);
 }
-
-

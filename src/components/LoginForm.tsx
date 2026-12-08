@@ -5,7 +5,7 @@ export default function LoginForm() {
   const [senha, setSenha] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [loadingDemo, setLoadingDemo] = useState<'aluno' | 'personal' | null>(null);
+  const [loadingDemo, setLoadingDemo] = useState<'aluno' | 'personal' | 'admin' | null>(null);
 
   const executarLogin = async (eEmail: string, eSenha: string, redirectUrl = '/app') => {
     setLoading(true);
@@ -32,16 +32,20 @@ export default function LoginForm() {
     await executarLogin(email, senha, '/app');
   };
 
-  const handleDemo = async (tipo: 'aluno' | 'personal') => {
+  const handleDemo = async (tipo: 'aluno' | 'personal' | 'admin') => {
     setLoadingDemo(tipo);
     const eEmail =
       tipo === 'personal'
         ? 'personal@academia.wbmonster.com.br'
-        : 'aluno@academia.wbmonster.com.br';
+        : tipo === 'admin'
+          ? 'admin@academia.wbmonster.com.br'
+          : 'aluno@academia.wbmonster.com.br';
     const eSenha = 'academia2026';
     setEmail(eEmail);
     setSenha(eSenha);
-    await executarLogin(eEmail, eSenha, tipo === 'personal' ? '/app/personal' : '/app');
+    const redirectUrl =
+      tipo === 'personal' ? '/app/personal' : tipo === 'admin' ? '/app/admin' : '/app';
+    await executarLogin(eEmail, eSenha, redirectUrl);
   };
 
   return (
@@ -106,7 +110,7 @@ export default function LoginForm() {
             Selecione um perfil para navegar imediatamente sem necessidade de preencher credenciais:
           </p>
 
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-3">
             <button
               type="button"
               disabled={loading}
@@ -141,6 +145,24 @@ export default function LoginForm() {
               </div>
               <span className="text-[11px] font-medium text-zinc-300">Prof. Carlos Ribeiro</span>
               <span className="text-[10px] text-zinc-500 mt-0.5">CREF, gestão de alunos e construtor</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleDemo('admin')}
+              className="flex flex-col items-start p-3 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-emerald-500/40 transition text-left group disabled:opacity-50 active:scale-[0.98]"
+            >
+              <div className="flex items-center justify-between w-full mb-1">
+                <span className="text-xs font-bold text-white group-hover:text-emerald-400 flex items-center gap-1.5">
+                  🛡️ Admin Demo
+                </span>
+                {loadingDemo === 'admin' && (
+                  <span className="text-[10px] text-emerald-400 font-semibold animate-pulse">Entrando...</span>
+                )}
+              </div>
+              <span className="text-[11px] font-medium text-zinc-300">Admin Academia</span>
+              <span className="text-[10px] text-zinc-500 mt-0.5">Usuários da academia, só leitura</span>
             </button>
           </div>
         </div>

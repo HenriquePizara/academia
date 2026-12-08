@@ -10,8 +10,8 @@ const user = getAuthUser(Astro.cookies);
 if (!user) return Astro.redirect('/login', 302);
 
 const [treinos, metricas] = await Promise.all([
-  listarTreinosDoAluno(user.id),
-  metricasEvolucao(user.id, 8),
+  listarTreinosDoAluno(user.id, user.academiaId),
+  metricasEvolucao(user.id, 8, user.academiaId),
 ]);
 
 const hoje = new Date().toLocaleDateString("pt-BR", {

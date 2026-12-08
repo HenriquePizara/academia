@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '../../../db/client';
 import { comparePassword, signToken, setAuthCookie } from '../../../lib/auth';
+import { DEFAULT_ACADEMIA_ID } from '../../../lib/tenant';
 
 const LoginSchema = z.object({
   email: z.string().email('E-mail inválido'),
@@ -39,10 +40,11 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     return Response.json({ error: 'Credenciais inválidas' }, { status: 401 });
   }
 
-  const token = signToken({ id: user.id, email: user.email, nome: user.nome, role: user.role });
+  const academiaId = user.academiaId ?? DEFAULT_ACADEMIA_ID;
+  const token = signToken({ id: user.id, email: user.email, nome: user.nome, role: user.role, academiaId });
   setAuthCookie(cookies, token);
 
   return Response.json({
-    user: { id: user.id, email: user.email, nome: user.nome, role: user.role },
+    user: { id: user.id, email: user.email, nome: user.nome, role: user.role, academiaId },
   });
 };

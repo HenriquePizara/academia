@@ -10,12 +10,14 @@ interface Props {
     | 'anamnese'
     | 'personal_alunos'
     | 'personal_novo'
-    | 'personal_exercicios';
+    | 'personal_exercicios'
+    | 'admin';
 }
 
 const { title = 'Minha conta | Academia', ativo } = Astro.props;
 const user = Astro.locals.user;
-const isPersonal = user?.role === 'personal' || user?.role === 'admin';
+const isAdmin = user?.role === 'admin';
+const isPersonal = user?.role === 'personal' || isAdmin;
 
 const abasAluno = [
   { id: 'treino', label: 'Meus treinos', href: '/app' },
@@ -30,9 +32,14 @@ const abasPersonal = [
   { id: 'personal_exercicios', label: 'Catálogo de Exercícios', href: '/app/personal/exercicios' },
 ];
 
-const abas = isPersonal ? abasPersonal : abasAluno;
-const homeHref = isPersonal ? '/app/personal' : '/app';
-const brandLabel = isPersonal ? 'PAINEL DO PERSONAL' : 'MEU TREINO';
+const abasAdmin = [
+  { id: 'admin', label: 'Admin', href: '/app/admin' },
+  ...abasPersonal,
+];
+
+const abas = isAdmin ? abasAdmin : isPersonal ? abasPersonal : abasAluno;
+const homeHref = isAdmin ? '/app/admin' : isPersonal ? '/app/personal' : '/app';
+const brandLabel = isAdmin ? 'PAINEL DO ADMIN' : isPersonal ? 'PAINEL DO PERSONAL' : 'MEU TREINO';
 ---
 <!DOCTYPE html>
 <html lang="pt-BR" class="scroll-smooth">
