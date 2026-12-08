@@ -29,7 +29,7 @@ const treinosHeatmap = historico.map((h) => ({
 <AppLayout ativo="evolucao" title="Evolução & Biomecânica | Academia">
   <header class="mb-8">
     <div class="flex items-center gap-2">
-      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#DC2626]/20 text-red-400 border border-red-500/30">
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand/20 text-red-400 border border-red-500/30">
         openGym Engine Integrada
       </span>
       <span class="text-xs text-zinc-400">Biomecânica & Consistência</span>
@@ -75,7 +75,7 @@ const treinosHeatmap = historico.map((h) => ({
   <section aria-labelledby="titulo-carga" class="mt-8">
     <div class="flex items-center justify-between mb-4">
       <h2 id="titulo-carga" class="text-sm font-bold tracking-[0.14em] text-white uppercase flex items-center gap-2">
-        <span class="flex h-5 w-5 items-center justify-center rounded bg-[#DC2626] text-[10px] font-black text-white">
+        <span class="flex h-5 w-5 items-center justify-center rounded bg-brand text-[10px] font-black text-white">
           PR
         </span>
         Progresso de Carga & Recordes Pessoais
@@ -97,7 +97,7 @@ const treinosHeatmap = historico.map((h) => ({
               <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <h3 class="font-bold text-white text-base">{e.treinoNome}</h3>
-                  <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-orange-950/40 text-orange-400 border border-orange-500/30">
+                  <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-red-950/40 text-zinc-300 border border-brand/30">
                     1RM Est.: ~{e1rm} kg
                   </span>
                 </div>
@@ -106,7 +106,7 @@ const treinosHeatmap = historico.map((h) => ({
                 </p>
               </div>
               <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/10">
-                <div class="h-full rounded-full bg-gradient-to-r from-[#DC2626] to-[#F97316]" style={"width:" + Math.round((e.ultimo / pico) * 100) + "%"}></div>
+                <div class="h-full rounded-full bg-brand" style={"width:" + Math.round((e.ultimo / pico) * 100) + "%"}></div>
               </div>
               <p class="mt-2 text-xs text-zinc-400 tabular-nums flex items-center justify-between">
                 <span>{e.primeiro.toLocaleString("pt-BR")} kg → {e.ultimo.toLocaleString("pt-BR")} kg</span>

@@ -39,7 +39,7 @@ export default function RegisterForm() {
           autoComplete="name"
           value={nome}
           onChange={(e) => setNome(e.target.value)}
-          className="w-full h-11 rounded-lg border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-[#DC2626] focus:outline-none"
+          className="w-full h-12 rounded-lg border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
           placeholder="Seu nome"
         />
       </div>
@@ -52,7 +52,7 @@ export default function RegisterForm() {
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full h-11 rounded-lg border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-[#DC2626] focus:outline-none"
+          className="w-full h-12 rounded-lg border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
           placeholder="seu@email.com"
         />
       </div>
@@ -66,7 +66,7 @@ export default function RegisterForm() {
           autoComplete="new-password"
           value={senha}
           onChange={(e) => setSenha(e.target.value)}
-          className="w-full h-11 rounded-lg border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-[#DC2626] focus:outline-none"
+          className="w-full h-12 rounded-lg border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
           placeholder="Mínimo 6 caracteres"
         />
       </div>
@@ -78,7 +78,7 @@ export default function RegisterForm() {
       <button
         type="submit"
         disabled={loading}
-        className="w-full h-11 rounded-lg bg-[#DC2626] text-white font-bold text-sm hover:bg-[#b91c1c] transition focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full h-12 rounded-lg bg-brand text-white font-bold text-sm hover:bg-brand-hover transition focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {loading ? 'Criando conta...' : 'Criar conta'}
       </button>

@@ -192,7 +192,7 @@ export default function TreinoBuilder({
       {/* Seção 1: Cabeçalho do Treino */}
       <section className="bg-white/[0.03] border border-white/10 rounded-2xl p-6 sm:p-8 space-y-6">
         <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#DC2626] text-white text-xs font-black">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand text-white text-xs font-black">
             1
           </span>
           Dados Gerais da Prescrição
@@ -208,7 +208,7 @@ export default function TreinoBuilder({
               value={alunoId}
               onChange={(e) => setAlunoId(e.target.value)}
               disabled={!!treinoEdicao}
-              className="w-full bg-[#141414] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
+              className="w-full bg-[#141414] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand"
             >
               {alunos.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -228,7 +228,7 @@ export default function TreinoBuilder({
               value={nome}
               onChange={(e) => setNome(e.target.value)}
               placeholder="Ex: Treino A — Peito e Tríceps"
-              className="w-full bg-[#141414] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
+              className="w-full bg-[#141414] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand"
             />
           </div>
         </div>
@@ -243,7 +243,7 @@ export default function TreinoBuilder({
             value={observacoes}
             onChange={(e) => setObservacoes(e.target.value)}
             placeholder="Ex: Aquecer 10min na esteira. Foco em cadência 3s excêntrica nos exercícios compostos."
-            className="w-full bg-[#141414] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
+            className="w-full bg-[#141414] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand"
           />
         </div>
       </section>
@@ -252,7 +252,7 @@ export default function TreinoBuilder({
       <section className="bg-white/[0.03] border border-white/10 rounded-2xl p-6 sm:p-8 space-y-6">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#DC2626] text-white text-xs font-black">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand text-white text-xs font-black">
               2
             </span>
             Exercícios da Ficha ({itens.length})
@@ -278,7 +278,7 @@ export default function TreinoBuilder({
                     </span>
                     <div>
                       <h3 className="font-semibold text-white text-sm">{ex?.nome ?? 'Exercício'}</h3>
-                      <span className="text-xs uppercase tracking-wider text-orange-400">
+                      <span className="text-xs uppercase tracking-wider text-zinc-300">
                         {ex?.grupoMuscular}
                       </span>
                     </div>
@@ -369,7 +369,7 @@ export default function TreinoBuilder({
       {/* Seção 3: Catálogo de Exercícios para Adicionar */}
       <section className="bg-white/[0.03] border border-white/10 rounded-2xl p-6 sm:p-8 space-y-6">
         <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#DC2626] text-white text-xs font-black">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand text-white text-xs font-black">
             3
           </span>
           Adicionar do Catálogo ({exerciciosFiltrados.length})
@@ -381,7 +381,7 @@ export default function TreinoBuilder({
             placeholder="Buscar por nome do exercício..."
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            className="flex-1 bg-[#141414] border border-white/15 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
+            className="flex-1 bg-[#141414] border border-white/15 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand"
           />
           <div className="flex gap-1.5 overflow-x-auto pb-1">
             {grupos.map((g) => (
@@ -391,7 +391,7 @@ export default function TreinoBuilder({
                 onClick={() => setFiltroGrupo(g)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium uppercase tracking-wider shrink-0 transition ${
                   filtroGrupo === g
-                    ? 'bg-[#DC2626] text-white'
+                    ? 'bg-brand text-white'
                     : 'bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10'
                 }`}
               >
@@ -414,7 +414,7 @@ export default function TreinoBuilder({
               <button
                 type="button"
                 onClick={() => adicionarExercicio(ex.id)}
-                className="shrink-0 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-[#DC2626] text-white text-xs font-bold transition"
+                className="shrink-0 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-brand text-white text-xs font-bold transition"
               >
                 + Adicionar
               </button>
@@ -434,7 +434,7 @@ export default function TreinoBuilder({
         <button
           type="submit"
           disabled={salvando}
-          className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#DC2626] to-[#F97316] text-white text-sm font-bold shadow-lg shadow-red-950/40 hover:brightness-110 active:scale-[0.99] transition disabled:opacity-50"
+          className="px-6 py-3 rounded-xl bg-brand text-white text-sm font-bold shadow-lg shadow-red-950/40 hover:brightness-110 active:scale-[0.99] transition disabled:opacity-50"
         >
           {salvando ? 'Salvando Ficha...' : treinoEdicao ? 'Atualizar Ficha de Treino' : 'Publicar Ficha de Treino'}
         </button>

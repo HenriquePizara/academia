@@ -68,7 +68,7 @@ export default function AnamneseForm({ inicial }: { inicial: Respostas | null })
   }
 
   const campo =
-    'mt-1.5 w-full rounded-lg border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#DC2626] focus:outline-none';
+    'mt-1.5 w-full rounded-lg border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-brand focus:outline-none';
 
   return (
     <form onSubmit={salvar} className="space-y-6">
@@ -81,7 +81,7 @@ export default function AnamneseForm({ inicial }: { inicial: Respostas | null })
               className={
                 'flex min-h-[48px] cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition ' +
                 (objetivo === v
-                  ? 'border-[#DC2626] bg-[#DC2626]/10 text-white'
+                  ? 'border-brand bg-brand/10 text-white'
                   : 'border-white/10 bg-white/[0.03] text-zinc-300 hover:border-white/25')
               }
             >
@@ -91,7 +91,7 @@ export default function AnamneseForm({ inicial }: { inicial: Respostas | null })
                 value={v}
                 checked={objetivo === v}
                 onChange={() => setObjetivo(v)}
-                className="h-4 w-4 accent-[#DC2626]"
+                className="h-4 w-4 accent-brand"
               />
               {r}
             </label>
@@ -108,7 +108,7 @@ export default function AnamneseForm({ inicial }: { inicial: Respostas | null })
               className={
                 'flex min-h-[48px] cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition ' +
                 (nivel === v
-                  ? 'border-[#DC2626] bg-[#DC2626]/10 text-white'
+                  ? 'border-brand bg-brand/10 text-white'
                   : 'border-white/10 bg-white/[0.03] text-zinc-300 hover:border-white/25')
               }
             >
@@ -118,7 +118,7 @@ export default function AnamneseForm({ inicial }: { inicial: Respostas | null })
                 value={v}
                 checked={nivel === v}
                 onChange={() => setNivel(v)}
-                className="h-4 w-4 accent-[#DC2626]"
+                className="h-4 w-4 accent-brand"
               />
               {r}
             </label>
@@ -192,7 +192,7 @@ export default function AnamneseForm({ inicial }: { inicial: Respostas | null })
             type="checkbox"
             checked={consentimento}
             onChange={(e) => setConsentimento(e.currentTarget.checked)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-[#DC2626]"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
           />
           <span>
             Autorizo o tratamento dos dados de saúde informados acima pelo academic e pelo personal trainer
@@ -220,7 +220,7 @@ export default function AnamneseForm({ inicial }: { inicial: Respostas | null })
       <button
         type="submit"
         disabled={estado === 'enviando' || !consentimento || !objetivo || !nivel}
-        className="h-12 w-full rounded-lg bg-[#DC2626] text-base font-bold text-white hover:bg-[#B91C1C] transition focus-visible:outline-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
+        className="h-12 w-full rounded-lg bg-brand text-base font-bold text-white hover:bg-brand-hover transition focus-visible:outline-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
       >
         {estado === 'enviando' ? 'Salvando...' : 'Salvar anamnese'}
       </button>

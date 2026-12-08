@@ -37,7 +37,7 @@ export default function CookieBanner() {
               <a href="/cookies" className="text-white underline">Saiba mais</a>
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
-              <button onClick={acceptAll} className="h-10 px-5 rounded-full bg-white text-zinc-900 font-bold text-sm hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-white">Aceitar todos</button>
+              <button onClick={acceptAll} className="h-11 px-5 rounded-full bg-brand text-white font-bold text-sm hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-white">Aceitar todos</button>
               <button onClick={rejectAll} className="h-10 px-5 rounded-full border border-white/20 text-white font-bold text-sm hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">Recusar não essenciais</button>
               <button onClick={() => setShowPrefs(true)} className="h-10 px-5 rounded-full text-zinc-400 text-sm underline hover:text-white">Preferências</button>
             </div>
@@ -46,20 +46,20 @@ export default function CookieBanner() {
           <>
             <div className="space-y-3">
               <label className="flex items-center gap-3 text-sm text-zinc-300">
-                <input type="checkbox" checked disabled className="h-4 w-4 accent-[#DC2626]" />
+                <input type="checkbox" checked disabled className="h-4 w-4 accent-brand" />
                 <span><strong className="text-white">Essenciais</strong> — necessários para o funcionamento (sempre ativos)</span>
               </label>
               <label className="flex items-center gap-3 text-sm text-zinc-300">
-                <input type="checkbox" checked={consent.analytics} onChange={e => setConsent({ ...consent, analytics: e.currentTarget.checked })} className="h-4 w-4 accent-[#DC2626]" />
+                <input type="checkbox" checked={consent.analytics} onChange={e => setConsent({ ...consent, analytics: e.currentTarget.checked })} className="h-4 w-4 accent-brand" />
                 <span><strong className="text-white">Analíticos</strong> — ajudam a melhorar o site</span>
               </label>
               <label className="flex items-center gap-3 text-sm text-zinc-300">
-                <input type="checkbox" checked={consent.marketing} onChange={e => setConsent({ ...consent, marketing: e.currentTarget.checked })} className="h-4 w-4 accent-[#DC2626]" />
+                <input type="checkbox" checked={consent.marketing} onChange={e => setConsent({ ...consent, marketing: e.currentTarget.checked })} className="h-4 w-4 accent-brand" />
                 <span><strong className="text-white">Marketing</strong> — anúncios relevantes</span>
               </label>
             </div>
             <div className="mt-4 flex gap-3">
-              <button onClick={savePrefs} className="h-10 px-5 rounded-full bg-white text-zinc-900 font-bold text-sm hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-white">Salvar preferências</button>
+              <button onClick={savePrefs} className="h-11 px-5 rounded-full border border-white/20 bg-white/5 text-white font-bold text-sm hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">Salvar preferências</button>
               <button onClick={() => setShowPrefs(false)} className="h-10 px-5 rounded-full text-zinc-400 text-sm underline hover:text-white">Voltar</button>
             </div>
           </>

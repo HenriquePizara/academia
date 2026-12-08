@@ -62,7 +62,7 @@ export default function LoginForm() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full h-11 rounded-lg border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-[#DC2626] focus:outline-none"
+            className="w-full h-12 rounded-lg border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
             placeholder="seu@email.com"
           />
         </div>
@@ -77,7 +77,7 @@ export default function LoginForm() {
             autoComplete="current-password"
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
-            className="w-full h-11 rounded-lg border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-[#DC2626] focus:outline-none"
+            className="w-full h-12 rounded-lg border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
             placeholder="••••••••"
           />
         </div>
@@ -91,7 +91,7 @@ export default function LoginForm() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full h-11 rounded-lg bg-[#DC2626] text-white font-bold text-sm hover:bg-[#b91c1c] transition focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]"
+          className="w-full h-12 rounded-lg bg-brand text-white font-bold text-sm hover:bg-brand-hover transition focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]"
         >
           {loading && !loadingDemo ? 'Entrando...' : 'Entrar'}
         </button>
@@ -100,14 +100,14 @@ export default function LoginForm() {
         <div className="pt-4 mt-2 border-t border-white/10 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
-              ⚡ Acesso Demonstração (1 Clique)
+              Acesso demonstração · 1 clique
             </span>
-            <span className="text-[10px] px-2 py-0.5 rounded font-bold bg-[#F97316]/20 text-orange-400 border border-orange-500/30">
+            <span className="text-[10px] px-2 py-0.5 rounded font-bold bg-brand/20 text-zinc-300 border border-brand/30">
               Ambiente de Teste
             </span>
           </div>
           <p className="text-xs text-zinc-400 leading-relaxed">
-            Selecione um perfil para navegar imediatamente sem necessidade de preencher credenciais:
+            Contas de demonstração, com dados de teste. Selecione um perfil para entrar sem preencher credenciais:
           </p>
 
           <div className="grid gap-2.5 sm:grid-cols-3">
@@ -119,7 +119,7 @@ export default function LoginForm() {
             >
               <div className="flex items-center justify-between w-full mb-1">
                 <span className="text-xs font-bold text-white group-hover:text-red-400 flex items-center gap-1.5">
-                  👤 Aluno Demo
+                  Aluno demo
                 </span>
                 {loadingDemo === 'aluno' && (
                   <span className="text-[10px] text-red-400 font-semibold animate-pulse">Entrando...</span>
@@ -133,14 +133,14 @@ export default function LoginForm() {
               type="button"
               disabled={loading}
               onClick={() => handleDemo('personal')}
-              className="flex flex-col items-start p-3 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-orange-500/40 transition text-left group disabled:opacity-50 active:scale-[0.98]"
+              className="flex flex-col items-start p-3 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-brand/40 transition text-left group disabled:opacity-50 active:scale-[0.98]"
             >
               <div className="flex items-center justify-between w-full mb-1">
-                <span className="text-xs font-bold text-white group-hover:text-orange-400 flex items-center gap-1.5">
-                  📋 Personal Demo
+                <span className="text-xs font-bold text-white group-hover:text-zinc-300 flex items-center gap-1.5">
+                  Personal demo
                 </span>
                 {loadingDemo === 'personal' && (
-                  <span className="text-[10px] text-orange-400 font-semibold animate-pulse">Entrando...</span>
+                  <span className="text-[10px] text-zinc-300 font-semibold animate-pulse">Entrando...</span>
                 )}
               </div>
               <span className="text-[11px] font-medium text-zinc-300">Prof. Carlos Ribeiro</span>
@@ -151,11 +151,11 @@ export default function LoginForm() {
               type="button"
               disabled={loading}
               onClick={() => handleDemo('admin')}
-              className="flex flex-col items-start p-3 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-emerald-500/40 transition text-left group disabled:opacity-50 active:scale-[0.98]"
+              className="flex flex-col items-start p-3 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-brand/40 transition text-left group disabled:opacity-50 active:scale-[0.98]"
             >
               <div className="flex items-center justify-between w-full mb-1">
-                <span className="text-xs font-bold text-white group-hover:text-emerald-400 flex items-center gap-1.5">
-                  🛡️ Admin Demo
+                <span className="text-xs font-bold text-white group-hover:text-red-400 flex items-center gap-1.5">
+                  Admin demo
                 </span>
                 {loadingDemo === 'admin' && (
                   <span className="text-[10px] text-emerald-400 font-semibold animate-pulse">Entrando...</span>

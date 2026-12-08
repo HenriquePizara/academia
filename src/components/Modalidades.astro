@@ -13,10 +13,10 @@ const items = [
   <div class="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="text-xs font-bold tracking-[0.18em] text-[#F97316]">MODALIDADES</p>
+        <p class="text-xs font-bold tracking-[0.18em] text-brand">MODALIDADES</p>
         <h2 class="mt-2 text-[30px] sm:text-[38px] font-black leading-none tracking-tight text-white" style="font-family: Oswald, sans-serif">TREINE DO SEU JEITO. <span class="text-zinc-500">EVOLUA TODO DIA.</span></h2>
       </div>
-      <a href={WA} target="_blank" rel="noopener" class="hidden sm:inline-flex h-10 px-5 items-center justify-center rounded-full bg-white text-zinc-900 font-bold text-sm hover:bg-zinc-100">Entrar em contato</a>
+      <a href={WA} target="_blank" rel="noopener" class="hidden sm:inline-flex h-10 px-5 items-center justify-center rounded-full border border-white/20 bg-white/5 text-white font-bold text-sm hover:bg-white/10">Entrar em contato</a>
     </div>
     <div class="mt-8 grid gap-4 sm:gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
       {items.map(c => (
@@ -24,7 +24,6 @@ const items = [
           <div class="relative h-[190px] overflow-hidden">
             <img src={c.img} alt={c.title} class="h-full w-full object-cover group-hover:scale-[1.04] transition duration-500" loading="lazy" />
             <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
-            <span class="absolute left-3 top-3 rounded-full bg-[#DC2626] px-3 py-1 text-[11px] font-extrabold tracking-wide text-white">ACADEMIA</span>
           </div>
           <div class="p-5">
             <h3 class="text-[18px] font-black tracking-tight text-white" style="font-family: Oswald, sans-serif">{c.title}</h3>

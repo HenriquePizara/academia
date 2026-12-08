@@ -37,7 +37,7 @@ const fmtData = (iso: string | null) =>
 
   <header class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-white/10">
     <div class="flex items-center gap-4">
-      <div class="h-16 w-16 rounded-2xl bg-gradient-to-br from-[#DC2626] to-[#F97316] flex items-center justify-center text-white font-black text-2xl shrink-0 shadow-lg shadow-red-950/40">
+      <div class="h-16 w-16 rounded-2xl bg-brand flex items-center justify-center text-white font-black text-2xl shrink-0 shadow-lg shadow-red-950/40">
         {aluno.nome.charAt(0)}
       </div>
       <div>
@@ -51,7 +51,7 @@ const fmtData = (iso: string | null) =>
     <div class="flex items-center gap-3">
       <a
         href={`/app/personal/treino/novo?alunoId=${aluno.id}`}
-        class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#DC2626] to-[#F97316] text-white text-sm font-bold shadow-lg shadow-red-950/40 hover:brightness-110 transition active:scale-[0.99]"
+        class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-brand text-white text-sm font-bold shadow-lg shadow-red-950/40 hover:brightness-110 transition active:scale-[0.99]"
       >
         + Nova Ficha de Treino
       </a>
@@ -63,7 +63,7 @@ const fmtData = (iso: string | null) =>
     <div class="lg:col-span-1 space-y-6">
       <section class="bg-white/[0.03] border border-white/10 rounded-2xl p-6 space-y-4">
         <h2 class="text-base font-bold text-white flex items-center gap-2">
-          <span class="flex h-6 w-6 items-center justify-center rounded-md bg-[#DC2626] text-white text-xs font-black">
+          <span class="flex h-6 w-6 items-center justify-center rounded-md bg-brand text-white text-xs font-black">
             📋
           </span>
           Anamnese & Saúde (LGPD)
@@ -110,7 +110,7 @@ const fmtData = (iso: string | null) =>
       <section class="space-y-4">
         <div class="flex items-center justify-between">
           <h2 class="text-lg font-bold text-white flex items-center gap-2">
-            <span class="flex h-6 w-6 items-center justify-center rounded-md bg-[#DC2626] text-white text-xs font-black">
+            <span class="flex h-6 w-6 items-center justify-center rounded-md bg-brand text-white text-xs font-black">
               🏋️
             </span>
             Fichas de Treino Prescritas ({treinos.length})
@@ -167,7 +167,7 @@ const fmtData = (iso: string | null) =>
       <!-- Últimas Sessões Concluídas -->
       <section class="space-y-4">
         <h2 class="text-lg font-bold text-white flex items-center gap-2">
-          <span class="flex h-6 w-6 items-center justify-center rounded-md bg-[#DC2626] text-white text-xs font-black">
+          <span class="flex h-6 w-6 items-center justify-center rounded-md bg-brand text-white text-xs font-black">
             ⏱
           </span>
           Histórico Recente de Execuções ({ultimasExecucoes.length})

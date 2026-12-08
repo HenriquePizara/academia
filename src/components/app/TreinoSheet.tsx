@@ -255,7 +255,7 @@ export default function TreinoSheet({ treinoId, itens, registroHoje }: Props) {
           aria-label="Progresso do treino"
         >
           <div
-            className="h-full rounded-full bg-[#DC2626] transition-[width] duration-300"
+            className="h-full rounded-full bg-brand transition-[width] duration-300"
             style={{ width: progresso + '%' }}
           />
         </div>
@@ -264,7 +264,7 @@ export default function TreinoSheet({ treinoId, itens, registroHoje }: Props) {
       {/* Botão para Exibir Mapa Muscular da Rotina (openGym BodyMap) */}
       <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#DC2626] text-white text-xs font-black">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-white text-xs font-black">
             BM
           </span>
           <div>
@@ -333,7 +333,7 @@ export default function TreinoSheet({ treinoId, itens, registroHoje }: Props) {
                   </span>
                 )}
                 {e1rm && (
-                  <span className="rounded-lg border border-orange-500/30 bg-orange-950/40 px-3 py-1.5 text-xs font-semibold text-orange-300 tabular-nums">
+                  <span className="rounded-lg border border-brand/30 bg-red-950/40 px-3 py-1.5 text-xs font-semibold text-red-200 tabular-nums">
                     💪 1RM Estimada: ~{e1rm} kg
                   </span>
                 )}
@@ -357,7 +357,7 @@ export default function TreinoSheet({ treinoId, itens, registroHoje }: Props) {
                   onChange={(e) =>
                     setCarga((c) => ({ ...c, [item.id]: Number(e.target.value) || 0 }))
                   }
-                  className="h-11 w-24 rounded-lg border border-white/10 bg-white/5 px-3 text-sm text-white tabular-nums focus:border-[#DC2626] focus:outline-none"
+                  className="h-11 w-24 rounded-lg border border-white/10 bg-white/5 px-3 text-sm text-white tabular-nums focus:border-brand focus:outline-none"
                 />
               </div>
 
@@ -375,7 +375,7 @@ export default function TreinoSheet({ treinoId, itens, registroHoje }: Props) {
                       className={
                         'h-11 rounded-lg border text-sm font-semibold transition active:scale-[0.98] ' +
                         (ativo
-                          ? 'border-[#DC2626] bg-[#DC2626] text-white shadow-md shadow-red-950/50'
+                          ? 'border-brand bg-brand text-white shadow-md shadow-red-950/50'
                           : 'border-white/15 bg-white/[0.03] text-zinc-400 hover:border-white/30 hover:text-white')
                       }
                     >
@@ -417,7 +417,7 @@ export default function TreinoSheet({ treinoId, itens, registroHoje }: Props) {
           value={obs}
           onChange={(e) => setObs(e.target.value)}
           placeholder="Senti o peso bem hoje, consegui subir 2,5 kg..."
-          className="mt-1.5 w-full rounded-lg border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#DC2626] focus:outline-none"
+          className="mt-1.5 w-full rounded-lg border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
         />
 
         {erro && (
@@ -441,7 +441,7 @@ export default function TreinoSheet({ treinoId, itens, registroHoje }: Props) {
             type="button"
             onClick={concluir}
             disabled={estado === 'enviando'}
-            className="mt-4 h-12 w-full rounded-lg bg-[#DC2626] text-base font-bold text-white hover:bg-[#B91C1C] transition focus-visible:outline-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50 shadow-lg shadow-red-950/40"
+            className="mt-4 h-12 w-full rounded-lg bg-brand text-base font-bold text-white hover:bg-brand-hover transition focus-visible:outline-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50 shadow-lg shadow-red-950/40"
           >
             {estado === 'enviando' ? 'Registrando...' : 'Concluir treino'}
           </button>
@@ -453,11 +453,11 @@ export default function TreinoSheet({ treinoId, itens, registroHoje }: Props) {
         <div
           role="region"
           aria-label="Temporizador de descanso"
-          className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-2xl border border-white/20 bg-[#111113]/95 p-4 shadow-2xl backdrop-blur-xl border-t-2 border-t-[#DC2626] animate-slideUp"
+          className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-2xl border border-white/20 bg-[#111113]/95 p-4 shadow-2xl backdrop-blur-xl border-t-2 border-t-brand animate-slideUp"
         >
           <div className="flex items-center justify-between mb-2">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-300">
                 ⏱ Descanso Entre Séries
               </span>
               <p className="text-xs font-semibold text-white truncate max-w-[200px]">
@@ -472,7 +472,7 @@ export default function TreinoSheet({ treinoId, itens, registroHoje }: Props) {
           {/* Barra de Progresso do Descanso */}
           <div className="h-2 w-full overflow-hidden rounded-full bg-white/10 mb-3">
             <div
-              className="h-full bg-gradient-to-r from-[#DC2626] to-[#F97316] transition-[width] duration-1000 ease-linear rounded-full"
+              className="h-full bg-brand transition-[width] duration-1000 ease-linear rounded-full"
               style={{ width: `${pctTimer}%` }}
             />
           </div>
@@ -499,7 +499,7 @@ export default function TreinoSheet({ treinoId, itens, registroHoje }: Props) {
             <button
               type="button"
               onClick={pularDescanso}
-              className="px-4 py-1.5 rounded-lg bg-[#DC2626] text-white text-xs font-bold hover:bg-[#B91C1C] transition active:scale-[0.98]"
+              className="px-4 py-1.5 rounded-lg bg-brand text-white text-xs font-bold hover:bg-brand-hover transition active:scale-[0.98]"
             >
               Pular Descanso →
             </button>

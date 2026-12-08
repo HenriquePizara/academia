@@ -86,7 +86,7 @@ export default function BodyMap({
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-            <span className="flex h-5 w-5 items-center justify-center rounded bg-[#DC2626] text-[10px] font-black text-white">
+            <span className="flex h-5 w-5 items-center justify-center rounded bg-brand text-[10px] font-black text-white">
               BM
             </span>
             Mapa Muscular Biomecânico
@@ -99,21 +99,21 @@ export default function BodyMap({
           <button
             type="button"
             onClick={() => setActiveView('both')}
-            className={`px-2 py-1 rounded ${activeView === 'both' ? 'bg-[#DC2626] text-white' : 'text-zinc-400 hover:text-white'}`}
+            className={`px-2 py-1 rounded ${activeView === 'both' ? 'bg-brand text-white' : 'text-zinc-400 hover:text-white'}`}
           >
             Ambos
           </button>
           <button
             type="button"
             onClick={() => setActiveView('front')}
-            className={`px-2 py-1 rounded ${activeView === 'front' ? 'bg-[#DC2626] text-white' : 'text-zinc-400 hover:text-white'}`}
+            className={`px-2 py-1 rounded ${activeView === 'front' ? 'bg-brand text-white' : 'text-zinc-400 hover:text-white'}`}
           >
             Frente
           </button>
           <button
             type="button"
             onClick={() => setActiveView('back')}
-            className={`px-2 py-1 rounded ${activeView === 'back' ? 'bg-[#DC2626] text-white' : 'text-zinc-400 hover:text-white'}`}
+            className={`px-2 py-1 rounded ${activeView === 'back' ? 'bg-brand text-white' : 'text-zinc-400 hover:text-white'}`}
           >
             Costas
           </button>
@@ -155,7 +155,7 @@ export default function BodyMap({
         {selectedMuscle && showDetails && (
           <div className="text-right">
             <span className="font-semibold text-white">{MUSCLE_NAME[selectedMuscle]}:</span>{' '}
-            <span className="text-orange-400 font-bold">
+            <span className="text-red-300 font-bold">
               Nível {levels[selectedMuscle]}/4 ({Math.round(load[selectedMuscle] || 0)} sets eq.)
             </span>
           </div>

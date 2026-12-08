@@ -12,22 +12,23 @@ const pics = [
   <div class="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
     <div class="flex items-end justify-between gap-4">
       <div>
-        <p class="text-xs font-bold tracking-[0.18em] text-[#F97316]">GALERIA DE FOTOS</p>
+        <p class="text-xs font-bold tracking-[0.18em] text-brand">GALERIA DE FOTOS</p>
         <h2 class="mt-2 text-[28px] sm:text-[36px] font-black tracking-tight text-white" style="font-family: Oswald, sans-serif">ESTRUTURA QUE IMPÕE RESPEITO</h2>
         <p class="mt-2 max-w-[680px] text-sm leading-6 text-zinc-400">Salão amplo, equipamentos modernos e ambiente feito para performance. Conheça por dentro antes de vir treinar.</p>
       </div>
     </div>
+    <p class="mt-3 text-xs text-zinc-500">Fotos ilustrativas do espaço.</p>
     <div class="mt-8 grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-3">
-      {pics.map((src) => (
+      {pics.map((src, i) => (
         <button class="group relative overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 text-left" data-lightbox={src} aria-label="Ampliar foto da academia">
-          <img src={src} alt="Foto da academia" class="h-[180px] sm:h-[220px] w-full object-cover group-hover:scale-[1.03] transition duration-500" loading="lazy" />
+          <img src={src} alt={`Foto ${i + 1} da academia`} class="h-[180px] sm:h-[220px] w-full object-cover group-hover:scale-[1.03] transition duration-500" loading="lazy" />
           <span class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover:opacity-100 transition"></span>
         </button>
       ))}
     </div>
   </div>
   <div id="lb" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur">
-    <button id="lbClose" class="absolute right-4 top-4 h-10 w-10 rounded-full bg-white text-zinc-900 font-bold">✕</button>
+    <button id="lbClose" aria-label="Fechar foto ampliada" class="absolute right-4 top-4 h-11 w-11 rounded-full bg-white text-zinc-900 font-bold">✕</button>
     <img id="lbImg" src="" alt="Foto ampliada" class="max-h-[86vh] max-w-[96vw] rounded-2xl object-contain shadow-2xl" />
   </div>
 </section>

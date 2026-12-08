@@ -12,7 +12,7 @@ const nav = [
 <header class="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-[#0A0A0A]/80 backdrop-blur-xl">
   <div class="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 h-[64px] flex items-center justify-between gap-6">
     <a href="#inicio" class="flex items-center gap-3 shrink-0">
-      <span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#DC2626] text-white font-black tracking-tight" style="font-family: Oswald, sans-serif">A</span>
+      <span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white font-black tracking-tight" style="font-family: Oswald, sans-serif">A</span>
       <span class="hidden sm:block leading-none">
         <span class="block text-[15px] font-bold tracking-[0.12em] text-white" style="font-family: Oswald, sans-serif">ACADEMIA</span>
         <span class="block text-[10px] tracking-[0.18em] text-zinc-400 font-medium">TRANSFORME CORPO E MENTE</span>
@@ -23,26 +23,25 @@ const nav = [
     </nav>
     <div class="flex items-center gap-2">
       <a href="/login" class="inline-flex h-10 px-3.5 sm:px-4 items-center justify-center rounded-full border border-white/20 hover:border-white/40 text-white text-xs sm:text-sm font-semibold hover:bg-white/5 transition">
-        Área do Aluno / Demo
+        Área do aluno
       </a>
-      <a href={WA} target="_blank" rel="noopener" class="hidden sm:inline-flex h-10 px-5 items-center justify-center rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white text-sm font-bold tracking-wide transition">Entrar em contato</a>
-      <a href={WA} target="_blank" rel="noopener" class="sm:hidden inline-flex h-10 px-4 items-center justify-center rounded-full bg-[#DC2626] text-white text-sm font-bold">Contato</a>
-      <button id="menuBtn" aria-label="Abrir menu" class="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 text-white">☰</button>
+      <a href={WA} target="_blank" rel="noopener" class="hidden sm:inline-flex h-10 px-5 items-center justify-center rounded-full bg-brand hover:bg-brand-hover text-white text-sm font-bold tracking-wide transition">Entrar em contato</a>
+      <button id="menuBtn" aria-label="Abrir menu" aria-expanded="false" class="lg:hidden inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 text-white"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></button>
     </div>
   </div>
   <div id="mobileNav" class="hidden lg:hidden border-t border-white/10 bg-[#111113]">
     <nav class="px-4 py-3 grid gap-1">
       <a href="/login" class="px-3 py-3 rounded-xl bg-white/5 text-white font-bold hover:bg-white/10 flex items-center justify-between">
-        <span>Área do Aluno / Demo</span>
-        <span class="text-xs px-2 py-0.5 rounded bg-[#DC2626] text-white">Entrar</span>
+        <span>Área do aluno</span>
+        <span class="text-xs px-2 py-0.5 rounded bg-brand text-white">Entrar</span>
       </a>
       {nav.map(i => <a href={i.href} class="px-3 py-3 rounded-xl text-zinc-200 hover:bg-white/10">{i.label}</a>)}
-      <a href={WA} target="_blank" rel="noopener" class="mt-2 inline-flex h-11 items-center justify-center rounded-full bg-[#DC2626] text-white font-bold">Entrar em contato</a>
+      <a href={WA} target="_blank" rel="noopener" class="mt-2 inline-flex h-11 items-center justify-center rounded-full bg-brand text-white font-bold">Entrar em contato</a>
     </nav>
   </div>
 </header>
 <script is:inline>
   const b=document.getElementById('menuBtn'), m=document.getElementById('mobileNav');
-  b&&m&&b.addEventListener('click',()=>m.classList.toggle('hidden'));
+  b&&m&&b.addEventListener('click',()=>{ m.classList.toggle('hidden'); b.setAttribute('aria-expanded', String(!m.classList.contains('hidden'))); });
   m&&m.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>m.classList.add('hidden')));
 </script>

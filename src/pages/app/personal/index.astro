@@ -28,7 +28,7 @@ const fmtData = (iso: string | null) =>
   <header class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <div class="flex items-center gap-2">
-        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#DC2626]/20 text-red-400 border border-red-500/30">
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand/20 text-red-400 border border-red-500/30">
           Treinador Certificado
         </span>
         <span class="text-xs text-zinc-400">CREF 128477-G/SP</span>
@@ -44,7 +44,7 @@ const fmtData = (iso: string | null) =>
     <div class="flex items-center gap-3">
       <a
         href="/app/personal/treino/novo"
-        class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#DC2626] to-[#F97316] text-white text-sm font-bold shadow-lg shadow-red-950/40 hover:brightness-110 transition active:scale-[0.99]"
+        class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-brand text-white text-sm font-bold shadow-lg shadow-red-950/40 hover:brightness-110 transition active:scale-[0.99]"
       >
         + Prescrever Treino
       </a>
@@ -66,7 +66,7 @@ const fmtData = (iso: string | null) =>
   <section aria-labelledby="titulo-alunos" class="space-y-4">
     <div class="flex items-center justify-between">
       <h2 id="titulo-alunos" class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#DC2626] text-white text-xs font-black">
+        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-brand text-white text-xs font-black">
           ✓
         </span>
         Seus Alunos ({alunos.length})
@@ -84,7 +84,7 @@ const fmtData = (iso: string | null) =>
             <div class="space-y-4">
               <div class="flex items-start justify-between gap-3">
                 <div class="flex items-center gap-3">
-                  <div class="h-11 w-11 rounded-full bg-gradient-to-br from-[#DC2626] to-[#F97316] flex items-center justify-center text-white font-black text-base shrink-0">
+                  <div class="h-11 w-11 rounded-full bg-brand flex items-center justify-center text-white font-black text-base shrink-0">
                     {a.nome.charAt(0)}
                   </div>
                   <div>
@@ -138,7 +138,7 @@ const fmtData = (iso: string | null) =>
               </a>
               <a
                 href={`/app/personal/treino/novo?alunoId=${a.id}`}
-                class="py-2 px-3 rounded-xl bg-[#DC2626]/20 hover:bg-[#DC2626]/30 text-red-300 border border-red-500/30 text-center text-xs font-semibold transition"
+                class="py-2 px-3 rounded-xl bg-brand/20 hover:bg-brand/30 text-red-300 border border-red-500/30 text-center text-xs font-semibold transition"
               >
                 + Montar Treino
               </a>

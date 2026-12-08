@@ -92,9 +92,9 @@ export default function ActivityHeatmap({ treinos, className = '' }: Props) {
 
   const LEVEL_CLASSES: Record<number, string> = {
     0: 'bg-white/[0.04] border-white/[0.03]',
-    1: 'bg-orange-950/70 border-orange-800/40',
-    2: 'bg-orange-600/80 border-orange-500/50',
-    3: 'bg-[#DC2626] border-red-500/60',
+    1: 'bg-red-950/70 border-red-800/40',
+    2: 'bg-red-600/80 border-red-500/50',
+    3: 'bg-brand border-red-500/60',
     4: 'bg-[#EF4444] border-red-400 shadow-sm shadow-red-500/50',
   };
 
@@ -105,7 +105,7 @@ export default function ActivityHeatmap({ treinos, className = '' }: Props) {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
         <div>
           <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-            <span className="flex h-5 w-5 items-center justify-center rounded bg-[#DC2626] text-[10px] font-black text-white">
+            <span className="flex h-5 w-5 items-center justify-center rounded bg-brand text-[10px] font-black text-white">
               HM
             </span>
             Matriz de Consistência Anual (52 Semanas)
@@ -119,9 +119,9 @@ export default function ActivityHeatmap({ treinos, className = '' }: Props) {
         <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
           <span>Menos</span>
           <span className="w-2.5 h-2.5 rounded-sm bg-white/[0.04] border border-white/[0.05]" />
-          <span className="w-2.5 h-2.5 rounded-sm bg-orange-950/70 border border-orange-800/40" />
-          <span className="w-2.5 h-2.5 rounded-sm bg-orange-600/80 border border-orange-500/50" />
-          <span className="w-2.5 h-2.5 rounded-sm bg-[#DC2626] border border-red-500/60" />
+          <span className="w-2.5 h-2.5 rounded-sm bg-red-950/70 border border-red-800/40" />
+          <span className="w-2.5 h-2.5 rounded-sm bg-red-600/80 border border-red-500/50" />
+          <span className="w-2.5 h-2.5 rounded-sm bg-brand border border-red-500/60" />
           <span className="w-2.5 h-2.5 rounded-sm bg-[#EF4444] border border-red-400" />
           <span>Mais</span>
         </div>
