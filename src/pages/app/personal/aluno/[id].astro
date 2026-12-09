@@ -2,6 +2,7 @@
 import AppLayout from '../../../../layouts/AppLayout.astro';
 import { getAuthUser } from '../../../../lib/auth';
 import { getAlunoDetalhes } from '../../../../lib/queries';
+import { buildWhatsAppLinkParaAluno, formatarTelefone } from '../../../../lib/telefone';
 
 const user = getAuthUser(Astro.cookies);
 if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
@@ -15,6 +16,7 @@ const dados = await getAlunoDetalhes(id, user.id, user.academiaId, user.role ===
 if (!dados) return Astro.redirect('/app/personal', 302);
 
 const { aluno, anamnese, treinos, ultimasExecucoes } = dados;
+const whatsappAluno = buildWhatsAppLinkParaAluno(aluno.telefone, `Olá, ${aluno.nome}! Aqui é da academia.`);
 
 const respostasAnamnese = anamnese ? (anamnese.respostas as Record<string, string>) : null;
 
@@ -45,6 +47,19 @@ const fmtData = (iso: string | null) =>
           {aluno.nome}
         </h1>
         <p class="text-sm text-zinc-400">{aluno.email} • Membro desde {new Date(aluno.createdAt).toLocaleDateString('pt-BR')}</p>
+        {aluno.telefone && (
+          <p class="text-sm text-zinc-400">
+            WhatsApp: {formatarTelefone(aluno.telefone)}
+            {whatsappAluno && (
+              <>
+                {' • '}
+                <a href={whatsappAluno} target="_blank" rel="noopener" class="text-white underline hover:text-zinc-300">
+                  Chamar no WhatsApp
+                </a>
+              </>
+            )}
+          </p>
+        )}
       </div>
     </div>
 

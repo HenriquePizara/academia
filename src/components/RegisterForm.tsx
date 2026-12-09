@@ -4,6 +4,18 @@ export default function RegisterForm() {
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [telefone, setTelefone] = useState('');
+  const [consentimentoTelefone, setConsentimentoTelefone] = useState(false);
+
+  // Máscara simples: (11) 97672-9229 — só formata na tela, o valor
+  // guardado é normalizado no servidor.
+  const mascararTelefone = (valor: string) => {
+    const d = valor.replace(/\D/g, '').slice(0, 11);
+    if (d.length <= 2) return d;
+    if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+    if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+    return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  };
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -16,7 +28,13 @@ export default function RegisterForm() {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nome, email, senha }),
+        body: JSON.stringify({
+          nome,
+          email,
+          senha,
+          telefone: telefone.trim() || undefined,
+          consentimentoTelefone: telefone.trim() ? consentimentoTelefone : false,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erro ao criar conta');
@@ -56,6 +74,33 @@ export default function RegisterForm() {
           placeholder="seu@email.com"
         />
       </div>
+      <div>
+        <label htmlFor="reg-telefone" className="block text-sm font-medium text-zinc-300 mb-1.5">WhatsApp (opcional)</label>
+        <input
+          id="reg-telefone"
+          type="tel"
+          autoComplete="tel"
+          value={telefone}
+          onChange={(e) => setTelefone(mascararTelefone(e.target.value))}
+          className="w-full h-12 rounded-lg border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
+          placeholder="(11) 97672-9229"
+        />
+        <p className="mt-1 text-xs text-zinc-500">Para receber avisos sobre treinos no WhatsApp.</p>
+      </div>
+      {telefone.trim() !== '' && (
+        <label className="flex items-start gap-2 text-xs text-zinc-400">
+          <input
+            type="checkbox"
+            required
+            checked={consentimentoTelefone}
+            onChange={(e) => setConsentimentoTelefone(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-red-600"
+          />
+          <span>
+            Autorizo a academia a me contatar pelo WhatsApp neste telefone, para avisos sobre treinos. Posso revogar quando quiser. (LGPD)
+          </span>
+        </label>
+      )}
       <div>
         <label htmlFor="reg-senha" className="block text-sm font-medium text-zinc-300 mb-1.5">Senha</label>
         <input

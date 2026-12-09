@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { and, eq } from 'drizzle-orm';
 import { db, schema } from '../../../db/client';
 import { hashPassword, signToken, setAuthCookie } from '../../../lib/auth';
+import { normalizarTelefone, telefoneValido } from '../../../lib/telefone';
 import { ensureAcademiaPadrao } from '../../../lib/tenant';
 
 const RegisterSchema = z.object({
@@ -10,6 +11,9 @@ const RegisterSchema = z.object({
   email: z.string().email('E-mail inválido'),
   senha: z.string().min(6, 'Senha deve ter pelo menos 6 caracteres').max(128),
   role: z.enum(['aluno', 'personal']).optional().default('aluno'),
+  telefone: z.string().max(32).optional(),
+  // LGPD: o telefone só é guardado com consentimento explícito.
+  consentimentoTelefone: z.boolean().optional().default(false),
 });
 
 export const POST: APIRoute = async ({ request, cookies }) => {
@@ -28,8 +32,22 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     );
   }
 
-  const { nome, email, senha, role } = parsed.data;
+  const { nome, email, senha, role, telefone, consentimentoTelefone } = parsed.data;
   const emailNorm = email.toLowerCase().trim();
+
+  const telefoneNorm = telefone?.trim() || null;
+  if (telefoneNorm && !consentimentoTelefone) {
+    return Response.json(
+      { error: 'Para informar o telefone é preciso autorizar o contato via WhatsApp' },
+      { status: 400 },
+    );
+  }
+  if (telefoneNorm && !telefoneValido(telefoneNorm)) {
+    return Response.json(
+      { error: 'Telefone inválido — use DDD + número, ex.: (11) 97672-9229' },
+      { status: 400 },
+    );
+  }
 
   const academiaId = await ensureAcademiaPadrao();
 
@@ -47,8 +65,29 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
   const [user] = await db
     .insert(schema.users)
-    .values({ nome: nome.trim(), email: emailNorm, senhaHash, role, provider: 'email', academiaId })
+    .values({
+      nome: nome.trim(),
+      email: emailNorm,
+      senhaHash,
+      role,
+      provider: 'email',
+      telefone: normalizarTelefone(telefoneNorm),
+      academiaId,
+    })
     .returning();
+
+  // Registra o consentimento LGPD do telefone, quando dado.
+  if (telefoneNorm && consentimentoTelefone) {
+    await db
+      .insert(schema.consentimentos)
+      .values({
+        academiaId,
+        userId: user.id,
+        tipo: 'telefone_whatsapp',
+        versao: 'v1',
+      })
+      .onConflictDoNothing();
+  }
 
   const token = signToken({ id: user.id, email: user.email, nome: user.nome, role: user.role, academiaId });
   setAuthCookie(cookies, token);

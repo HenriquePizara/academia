@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, inArray, isNull, or, sql as dsql } from 'drizzle-orm';
 import { db, schema } from '../db/client';
 import { hashPassword } from './auth';
+import { normalizarTelefone, telefoneValido } from './telefone';
 
 // Fase 1 — multi-academia: TODA query de negócio recebe academiaId e filtra
 // por ele. Nenhuma função aqui lista dados sem tenant. O único "vazamento"
@@ -316,6 +317,7 @@ export async function listarUsuariosDaAcademia(academiaId: string) {
       role: schema.users.role,
       personalId: schema.users.personalId,
       cref: schema.users.cref,
+      telefone: schema.users.telefone,
       ativo: schema.users.ativo,
       createdAt: schema.users.createdAt,
     })
@@ -344,6 +346,7 @@ export async function listarAlunosDoPersonal(
       id: schema.users.id,
       nome: schema.users.nome,
       email: schema.users.email,
+      telefone: schema.users.telefone,
       avatarUrl: schema.users.avatarUrl,
       createdAt: schema.users.createdAt,
     })
@@ -431,6 +434,7 @@ export async function getAlunoDetalhes(
       id: schema.users.id,
       nome: schema.users.nome,
       email: schema.users.email,
+      telefone: schema.users.telefone,
       avatarUrl: schema.users.avatarUrl,
       cref: schema.users.cref,
       createdAt: schema.users.createdAt,
@@ -620,6 +624,7 @@ export async function listarPersonalsDaAcademia(academiaId: string) {
       id: schema.users.id,
       nome: schema.users.nome,
       email: schema.users.email,
+      telefone: schema.users.telefone,
       cref: schema.users.cref,
       ativo: schema.users.ativo,
     })
@@ -635,6 +640,7 @@ export interface CriarUsuarioInput {
   senha: string;
   role: 'personal' | 'aluno';
   cref?: string;
+  telefone?: string;
 }
 
 /**
@@ -652,6 +658,11 @@ export async function criarUsuarioNoTenant(input: CriarUsuarioInput) {
     .limit(1);
   if (existente) throw new Error('E-mail já cadastrado nesta academia');
 
+  if (!telefoneValido(input.telefone)) {
+    throw new Error('Telefone inválido — use DDD + número, ex.: (11) 97672-9229');
+  }
+  const telefone = normalizarTelefone(input.telefone);
+
   const senhaHash = await hashPassword(input.senha);
   const [user] = await db
     .insert(schema.users)
@@ -662,6 +673,7 @@ export async function criarUsuarioNoTenant(input: CriarUsuarioInput) {
       role: input.role,
       provider: 'email',
       cref: input.cref?.trim() || null,
+      telefone,
       academiaId: input.academiaId,
     })
     .returning({
@@ -671,6 +683,7 @@ export async function criarUsuarioNoTenant(input: CriarUsuarioInput) {
       role: schema.users.role,
       personalId: schema.users.personalId,
       cref: schema.users.cref,
+      telefone: schema.users.telefone,
       ativo: schema.users.ativo,
       createdAt: schema.users.createdAt,
     });
@@ -683,6 +696,7 @@ export interface AtualizarUsuarioInput {
   atorId: string;
   nome?: string;
   cref?: string | null;
+  telefone?: string | null;
   ativo?: boolean;
   senha?: string;
 }
@@ -702,9 +716,14 @@ export async function atualizarUsuarioNoTenant(input: AtualizarUsuarioInput) {
     throw new Error('Você não pode desativar a si mesmo');
   }
 
+  if (!telefoneValido(input.telefone ?? undefined)) {
+    throw new Error('Telefone inválido — use DDD + número, ex.: (11) 97672-9229');
+  }
+
   const patch: Record<string, unknown> = { updatedAt: dsql`now()` };
   if (input.nome !== undefined) patch.nome = input.nome.trim();
   if (input.cref !== undefined) patch.cref = input.cref?.trim() || null;
+  if (input.telefone !== undefined) patch.telefone = normalizarTelefone(input.telefone);
   if (input.ativo !== undefined) patch.ativo = input.ativo;
   if (input.senha) patch.senhaHash = await hashPassword(input.senha);
 
@@ -719,6 +738,7 @@ export async function atualizarUsuarioNoTenant(input: AtualizarUsuarioInput) {
       role: schema.users.role,
       personalId: schema.users.personalId,
       cref: schema.users.cref,
+      telefone: schema.users.telefone,
       ativo: schema.users.ativo,
       createdAt: schema.users.createdAt,
     });
@@ -757,6 +777,7 @@ export async function vincularAlunoAPersonal(input: VincularInput) {
       email: schema.users.email,
       role: schema.users.role,
       personalId: schema.users.personalId,
+      telefone: schema.users.telefone,
       ativo: schema.users.ativo,
     });
   return atualizado;

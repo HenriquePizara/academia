@@ -49,6 +49,7 @@ export const users = pgTable(
     avatarUrl: text('avatar_url'),
     role: roleEnum('role').notNull().default('aluno'),
     cref: varchar('cref', { length: 32 }),
+    telefone: varchar('telefone', { length: 32 }),
     personalId: uuid('personal_id').references((): any => users.id, { onDelete: 'set null' }),
     provider: varchar('provider', { length: 32 }).notNull().default('google'),
     senhaHash: text('senha_hash'),

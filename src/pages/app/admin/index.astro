@@ -9,6 +9,7 @@ import {
   listarUsuariosDaAcademia,
 } from '../../../lib/queries';
 import { ASSINATURA_STATUS_LABEL } from '../../../lib/assinatura';
+import { buildWhatsAppLinkParaAluno, formatarTelefone } from '../../../lib/telefone';
 
 const user = getAuthUser(Astro.cookies);
 if (!user || !isAdmin(user)) {
@@ -95,6 +96,10 @@ const fmtData = (d: Date | string) =>
           <label class="field-label" for="novo-cref">CREF (só para personal)</label>
           <input id="novo-cref" name="cref" type="text" maxlength="32" class="input-field" placeholder="Ex.: 128477-G/SP" />
         </div>
+        <div>
+          <label class="field-label" for="novo-telefone">WhatsApp (opcional)</label>
+          <input id="novo-telefone" name="telefone" type="tel" maxlength="32" class="input-field" placeholder="(11) 97672-9229" autocomplete="tel" />
+        </div>
       </div>
       <p class="text-xs text-zinc-500">
         O novo usuário já nasce nesta academia. Outro admin só pode ser criado pela WBMonster.
@@ -117,6 +122,20 @@ const fmtData = (d: Date | string) =>
               <div>
                 <h3 class="font-bold text-white">{u.nome}</h3>
                 <p class="text-xs text-zinc-400">{u.email}</p>
+                {u.telefone && (
+                  <p class="text-xs text-zinc-400">
+                    WhatsApp: {formatarTelefone(u.telefone)}
+                    {' • '}
+                    <a
+                      href={buildWhatsAppLinkParaAluno(u.telefone, `Olá, ${u.nome}! Aqui é da academia.`) ?? '#'}
+                      target="_blank"
+                      rel="noopener"
+                      class="text-white underline hover:text-zinc-300"
+                    >
+                      Chamar no WhatsApp
+                    </a>
+                  </p>
+                )}
               </div>
               <span class="chip shrink-0">{u.role}</span>
             </div>
@@ -152,6 +171,10 @@ const fmtData = (d: Date | string) =>
                     <input id={`cref-${u.id}`} name="cref" type="text" maxlength="32" value={u.cref ?? ''} class="input-field" />
                   </div>
                 )}
+                <div>
+                  <label class="field-label" for={`telefone-${u.id}`}>WhatsApp</label>
+                  <input id={`telefone-${u.id}`} name="telefone" type="tel" maxlength="32" value={u.telefone ?? ''} class="input-field" placeholder="(11) 97672-9229" autocomplete="tel" />
+                </div>
                 <div class="grid grid-cols-2 gap-3">
                   <div>
                     <label class="field-label" for={`ativo-${u.id}`}>Situação</label>
@@ -235,6 +258,7 @@ const fmtData = (d: Date | string) =>
           id: form.dataset.userId,
           nome: dados.nome,
           cref: dados.cref !== undefined ? (dados.cref || null) : undefined,
+          telefone: dados.telefone !== undefined ? (dados.telefone || null) : undefined,
           ativo: dados.ativo === 'true',
         };
         if (dados.senha) corpo.senha = dados.senha;

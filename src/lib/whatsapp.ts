@@ -9,6 +9,8 @@
 // Número confirmado pelo Henrique em 08/12/2026: (11) 97672-9229.
 // O site inteiro já usa só esse número (unificado na Fase 2, Parte A).
 
+export { buildWhatsAppLinkParaAluno } from './telefone';
+
 export const WHATSAPP_NUMERO = '5511976729229';
 export const WHATSAPP_DISPLAY = '(11) 97672-9229';
 
@@ -91,10 +93,11 @@ export function montarMensagemAlunoInativo(input: MensagemAlunoInativoInput): st
  * 3. Pagamento pendente — a WBMonster avisa a academia (mensagem acima).
  * 4. Aluno inativo — personal vê alunos sem sessão há 14+ dias e retoma.
  *
- * O que falta para qualquer gatilho existir de verdade: a tabela users
- * NÃO tem telefone. Coletar o telefone do aluno/personal (com
- * consentimento LGPD) é decisão do Henrique — sem ele, nem o link
- * manual por aluno é possível, só o link genérico da academia.
+ * Telefone do aluno (08/12/2026): a tabela users agora tem a coluna
+ * telefone, opcional e com consentimento LGPD no cadastro. Com ele,
+ * buildWhatsAppLinkParaAluno monta o link wa.me DIRETO para o aluno —
+ * o personal/admin clica e envia manualmente, nada dispara sozinho.
+ * Sem telefone, só o link genérico da academia existe.
  */
 export const WHATSAPP_GATILHOS = [
   'treino_novo',

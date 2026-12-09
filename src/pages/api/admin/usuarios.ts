@@ -18,12 +18,14 @@ const CriarUsuarioSchema = z.object({
   senha: z.string().min(6, 'Senha deve ter pelo menos 6 caracteres').max(128),
   role: z.enum(['personal', 'aluno']),
   cref: z.string().max(32).optional(),
+  telefone: z.string().max(32).optional(),
 });
 
 const AtualizarUsuarioSchema = z.object({
   id: z.string().uuid('Usuário inválido'),
   nome: z.string().min(2, 'Nome deve ter pelo menos 2 caracteres').max(255).optional(),
   cref: z.string().max(32).nullable().optional(),
+  telefone: z.string().max(32).nullable().optional(),
   ativo: z.boolean().optional(),
   senha: z.string().min(6, 'Senha deve ter pelo menos 6 caracteres').max(128).optional(),
 });

@@ -3,6 +3,7 @@ import AppLayout from '../../../layouts/AppLayout.astro';
 import StatCard from '../../../components/app/StatCard.astro';
 import { getAuthUser } from '../../../lib/auth';
 import { listarAlunosDoPersonal } from '../../../lib/queries';
+import { buildWhatsAppLinkParaAluno, formatarTelefone } from '../../../lib/telefone';
 
 const user = getAuthUser(Astro.cookies);
 if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
@@ -10,6 +11,10 @@ if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
 }
 
 const alunos = await listarAlunosDoPersonal(user.id, user.academiaId, user.role === 'admin');
+const alunosComLink = alunos.map((a) => ({
+  ...a,
+  whatsappLink: buildWhatsAppLinkParaAluno(a.telefone, `Olá, ${a.nome}! Aqui é da academia.`),
+}));
 
 const totalTreinos = alunos.reduce((acc, a) => acc + a.totalTreinos, 0);
 const comAnamnese = alunos.filter((a) => a.temAnamnese).length;
@@ -79,7 +84,7 @@ const fmtData = (iso: string | null) =>
       </div>
     ) : (
       <div class="grid gap-4 md:grid-cols-2">
-        {alunos.map((a) => (
+        {alunosComLink.map((a) => (
           <article class="bg-white/[0.03] border border-white/10 hover:border-white/20 rounded-2xl p-6 transition flex flex-col justify-between gap-6">
             <div class="space-y-4">
               <div class="flex items-start justify-between gap-3">
@@ -90,6 +95,19 @@ const fmtData = (iso: string | null) =>
                   <div>
                     <h3 class="font-bold text-white text-base leading-snug">{a.nome}</h3>
                     <p class="text-xs text-zinc-400">{a.email}</p>
+                    {a.telefone && (
+                      <p class="text-xs text-zinc-400">
+                        WhatsApp: {formatarTelefone(a.telefone)}
+                        {a.whatsappLink && (
+                          <>
+                            {' • '}
+                            <a href={a.whatsappLink} target="_blank" rel="noopener" class="text-white underline hover:text-zinc-300">
+                              Chamar no WhatsApp
+                            </a>
+                          </>
+                        )}
+                      </p>
+                    )}
                   </div>
                 </div>
 
