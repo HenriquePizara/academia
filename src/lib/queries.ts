@@ -483,6 +483,7 @@ export interface SalvarTreinoInput {
   alunoId: string;
   personalId: string;
   academiaId: string;
+  role?: string;
   observacoes?: string | null;
   itens: Array<{
     exercicioId: string;
@@ -500,6 +501,11 @@ export async function salvarTreinoComExercicios(dados: SalvarTreinoInput) {
   const aluno = await getUsuarioDoTenant(dados.alunoId, dados.academiaId);
   if (!aluno || aluno.role !== 'aluno') {
     throw new Error('Aluno não encontrado ou fora da sua academia');
+  }
+  // Trava pelo vinculo: personal so prescreve para aluno vinculado a ele.
+  // Admin (que tambem e treinador) prescreve para qualquer aluno do tenant.
+  if (dados.role !== 'admin' && aluno.personalId !== dados.personalId) {
+    throw new Error('Aluno nao esta vinculado a voce');
   }
   const exercicioIds = [...new Set(dados.itens.map((i) => i.exercicioId))];
   if (exercicioIds.length > 0) {

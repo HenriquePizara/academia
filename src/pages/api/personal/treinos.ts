@@ -47,9 +47,14 @@ export const POST: APIRoute = async ({ cookies, request }) => {
       ...parsed.data,
       personalId: user.id,
       academiaId: user.academiaId,
+      role: user.role,
     });
     return Response.json({ success: true, treinoId: res.id }, { status: 200 });
   } catch (err: any) {
+    // Trava de vinculo: rejeicao de autorizacao, nao erro de servidor.
+    if (typeof err?.message === 'string' && err.message.includes('vinculado')) {
+      return Response.json({ error: err.message }, { status: 403 });
+    }
     return Response.json({ error: err.message || 'Erro ao salvar treino' }, { status: 500 });
   }
 };
