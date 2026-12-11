@@ -2,7 +2,7 @@
 import AppLayout from '../../../../layouts/AppLayout.astro';
 import TreinoBuilder from '../../../../components/personal/TreinoBuilder';
 import { getAuthUser } from '../../../../lib/auth';
-import { listarAlunosDoPersonal, listarExerciciosCatalogo } from '../../../../lib/queries';
+import { getUsuarioDoTenant, listarAlunosDoPersonal, listarExerciciosCatalogo } from '../../../../lib/queries';
 
 const user = getAuthUser(Astro.cookies);
 if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
@@ -10,6 +10,7 @@ if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
 }
 
 const alunoIdParam = Astro.url.searchParams.get('alunoId') || undefined;
+const perfil = await getUsuarioDoTenant(user.id, user.academiaId);
 
 const [alunos, exercicios] = await Promise.all([
   listarAlunosDoPersonal(user.id, user.academiaId, user.role === 'admin'),
@@ -41,7 +42,7 @@ const exerciciosOptions = exercicios.map((e) => ({
       <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand/20 text-red-400 border border-red-500/30">
         Prescrição Técnica
       </span>
-      <span class="text-xs text-zinc-400">CREF 128477-G/SP</span>
+      {perfil?.cref && <span class="text-xs text-zinc-400">CREF {perfil.cref}</span>}
     </div>
     <h1 class="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-white" style="font-family: Oswald, sans-serif">
       Montar Ficha de Treino
