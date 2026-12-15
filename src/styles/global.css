@@ -76,3 +76,119 @@ html { scroll-behavior: smooth; }
     @apply rounded-2xl border border-dashed border-white/15 px-6 py-14 text-center;
   }
 }
+
+
+/* ————— Tema claro: SÓ do /login para frente (login, register e /app) —————
+   Escopo .tema-claro aplicado no body do AppLayout e, via prop temaClaro do
+   BaseLayout, no login/register. A landing pública NÃO recebe a classe e
+   continua escura, idêntica. Vermelho #DC2626 segue a única cor de ação. */
+.tema-claro {
+  color-scheme: light;
+  background: #fafafa;
+  color: #18181b;
+}
+/* Componentes compartilhados, variante clara só dentro do escopo */
+.tema-claro .card {
+  background: #ffffff;
+  border-color: #e4e4e7;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.05);
+}
+.tema-claro .card-interactive {
+  background: #ffffff;
+  border-color: #e4e4e7;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.05);
+}
+.tema-claro .card-interactive:hover {
+  border-color: rgba(220, 38, 38, 0.6);
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(24, 24, 27, 0.08);
+}
+.tema-claro .btn-secondary {
+  border-color: #d4d4d8;
+  background: #ffffff;
+  color: #18181b;
+}
+.tema-claro .btn-secondary:hover {
+  border-color: #a1a1aa;
+  background: #f4f4f5;
+}
+.tema-claro .btn-ghost { color: #3f3f46; }
+.tema-claro .btn-ghost:hover { background: #f4f4f5; color: #18181b; }
+.tema-claro .page-title, .tema-claro .section-title { color: #18181b; }
+.tema-claro .field-label { color: #3f3f46; }
+.tema-claro .input-field {
+  border-color: #d4d4d8;
+  background: #ffffff;
+  color: #18181b;
+}
+.tema-claro .input-field::placeholder { color: #a1a1aa; }
+.tema-claro .chip {
+  border-color: #e4e4e7;
+  background: #fafafa;
+  color: #3f3f46;
+}
+.tema-claro .chip-selected {
+  border-color: rgba(220, 38, 38, 0.5);
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.tema-claro .badge-done {
+  border-color: rgba(16, 185, 129, 0.4);
+  background: #ecfdf5;
+  color: #047857;
+}
+.tema-claro .empty-state { border-color: #d4d4d8; background: #ffffff; }
+
+/* Texto: claros do tema escuro viram escuros legíveis */
+.tema-claro .text-white { color: #18181b; }
+.tema-claro .text-zinc-100, .tema-claro .text-zinc-200 { color: #27272a; }
+.tema-claro .text-zinc-300 { color: #3f3f46; }
+.tema-claro .text-zinc-400 { color: #52525b; }
+.tema-claro .text-zinc-500 { color: #71717a; }
+.tema-claro .text-red-200, .tema-claro .text-red-300, .tema-claro .text-red-400,
+.tema-claro .text-\[\#F87171\] { color: #b91c1c; }
+.tema-claro .text-emerald-300, .tema-claro .text-emerald-400 { color: #047857; }
+.tema-claro .text-amber-400 { color: #b45309; }
+.tema-claro .hover\:text-white:hover { color: #18181b; }
+.tema-claro .hover\:text-zinc-300:hover { color: #18181b; }
+.tema-claro .hover\:text-red-200:hover, .tema-claro .hover\:text-red-300:hover { color: #991b1b; }
+.tema-claro .group:hover .group-hover\:text-red-400 { color: #b91c1c; }
+.tema-claro .group:hover .group-hover\:text-zinc-300 { color: #18181b; }
+/* Branco continua branco sobre o vermelho de ação */
+.tema-claro .btn-primary, .tema-claro .bg-brand, .tema-claro .bg-brand .text-white,
+.tema-claro .hover\:bg-brand:hover { color: #ffffff; }
+.tema-claro .outline-white { outline-color: #dc2626; }
+.tema-claro .focus-visible\:outline-white:focus-visible { outline-color: #dc2626; }
+
+/* Fundos escuros viram branco / cinza bem claro */
+.tema-claro .bg-\[\#0A0A0A\], .tema-claro .bg-\[\#050507\],
+.tema-claro .bg-\[\#141414\] { background-color: #ffffff; }
+.tema-claro .bg-\[\#0A0A0A\]\/85, .tema-claro .bg-\[\#111113\]\/95 {
+  background-color: rgba(255, 255, 255, 0.9);
+}
+.tema-claro .bg-\[\#0A0A0A\]\/95 { background-color: rgba(255, 255, 255, 0.95); }
+.tema-claro .bg-\[\#1E1E1E\] { background-color: #f4f4f5; }
+.tema-claro .bg-white\/\[0\.02\], .tema-claro .bg-white\/\[0\.03\],
+.tema-claro .bg-white\/\[0\.04\], .tema-claro .bg-white\/5 { background-color: #ffffff; }
+.tema-claro .bg-white\/10, .tema-claro .bg-white\/15 { background-color: #f4f4f5; }
+.tema-claro .hover\:bg-white\/\[0\.02\]:hover, .tema-claro .hover\:bg-white\/5:hover,
+.tema-claro .hover\:bg-white\/\[0\.08\]:hover, .tema-claro .hover\:bg-white\/10:hover,
+.tema-claro .hover\:bg-white\/15:hover { background-color: #f4f4f5; }
+.tema-claro .bg-red-950\/40, .tema-claro .bg-red-900\/60 { background-color: #fef2f2; }
+.tema-claro .bg-emerald-950\/40, .tema-claro .bg-emerald-950\/60 { background-color: #ecfdf5; }
+.tema-claro .bg-amber-950\/60 { background-color: #fffbeb; }
+.tema-claro .shadow-2xl, .tema-claro .shadow-lg, .tema-claro .shadow-md {
+  box-shadow: 0 10px 30px rgba(24, 24, 27, 0.08);
+}
+
+/* Bordas white/* viram zinc-200 */
+.tema-claro .border-white\/5, .tema-claro .border-white\/10,
+.tema-claro .border-white\/15, .tema-claro .border-white\/20,
+.tema-claro .border-white\/25, .tema-claro .border-white\/30,
+.tema-claro .border-white\/\[0\.03\], .tema-claro .border-white\/\[0\.05\] {
+  border-color: #e4e4e7;
+}
+.tema-claro .hover\:border-white\/20:hover, .tema-claro .hover\:border-white\/25:hover,
+.tema-claro .hover\:border-white\/30:hover { border-color: #d4d4d8; }
+.tema-claro .divide-white\/5 > :not([hidden]) ~ :not([hidden]) { border-color: #e4e4e7; }
+.tema-claro .placeholder-zinc-500::placeholder { color: #a1a1aa; }

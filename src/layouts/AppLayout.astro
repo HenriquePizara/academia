@@ -51,14 +51,14 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
 <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
 </head>
-<body class="bg-[#0A0A0A] text-zinc-100 antialiased min-h-screen">
+<body class="tema-claro bg-zinc-50 text-zinc-900 antialiased min-h-screen">
 <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:bg-white focus:text-zinc-900 focus:rounded-lg focus:font-semibold">Pular para o conteúdo</a>
-<header class="sticky top-0 z-40 border-b border-white/10 bg-[#0A0A0A]/85 backdrop-blur-xl">
+<header class="sticky top-0 z-40 border-b border-zinc-200 bg-white/90 backdrop-blur-xl">
   <div class="mx-auto max-w-[1120px] px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
     <a href={homeHref} class="flex items-center gap-2.5 shrink-0">
       <span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white font-black" style="font-family: Oswald, sans-serif">A</span>
-      <span class="hidden sm:block text-sm font-bold tracking-[0.12em] text-white" style="font-family: Oswald, sans-serif">{brandLabel}</span>
-      <span class="sm:hidden text-sm font-bold tracking-wide text-white" style="font-family: Oswald, sans-serif">ACADEMIA</span>
+      <span class="hidden sm:block text-sm font-bold tracking-[0.12em] text-zinc-900" style="font-family: Oswald, sans-serif">{brandLabel}</span>
+      <span class="sm:hidden text-sm font-bold tracking-wide text-zinc-900" style="font-family: Oswald, sans-serif">ACADEMIA</span>
     </a>
     <nav aria-label="Seções da conta" class="hidden lg:flex items-center gap-1">
       {abas.map((a) => (
@@ -67,7 +67,7 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
           aria-current={ativo === a.id ? 'page' : undefined}
           class:list={[
             'shrink-0 rounded-lg px-3 py-2.5 text-sm font-medium transition',
-            ativo === a.id ? 'bg-white/10 text-white font-semibold' : 'text-zinc-400 hover:text-white hover:bg-white/5',
+            ativo === a.id ? 'bg-red-50 text-red-700 font-semibold' : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100',
           ]}
         >
           {a.label}
@@ -76,12 +76,12 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
     </nav>
     <div class="flex items-center gap-2 shrink-0">
       {user && (
-        <span class="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-semibold text-zinc-300">
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-700">
           <span class="h-1.5 w-1.5 rounded-full bg-brand"></span>
           {user.nome.split(' ')[0]} · {roleLabel}
         </span>
       )}
-      <button id="logout-btn" type="button" class="shrink-0 inline-flex h-11 items-center justify-center rounded-full border border-white/15 px-4 text-sm font-semibold text-zinc-300 hover:bg-white/5 hover:text-white transition">
+      <button id="logout-btn" type="button" class="shrink-0 inline-flex h-11 items-center justify-center rounded-full border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 transition">
         Sair
       </button>
     </div>
@@ -92,7 +92,7 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
 </main>
 {/* Navegação inferior no celular: mesmos destinos do menu, alvos de 56px,
     seção ativa com texto em vermelho + barra superior, nunca só por cor. */}
-<nav aria-label="Seções da conta" class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0A0A0A]/95 backdrop-blur-xl" style="padding-bottom: env(safe-area-inset-bottom);">
+<nav aria-label="Seções da conta" class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 backdrop-blur-xl" style="padding-bottom: env(safe-area-inset-bottom);">
   <div class={`mx-auto grid max-w-[1120px] ${abas.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
     {abas.map((a) => (
       <a
@@ -100,7 +100,7 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
         aria-current={ativo === a.id ? 'page' : undefined}
         class:list={[
           'relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-2 text-center text-[11px] leading-tight font-medium transition',
-          ativo === a.id ? 'text-white font-bold' : 'text-zinc-400 hover:text-white',
+          ativo === a.id ? 'text-zinc-900 font-bold' : 'text-zinc-500 hover:text-zinc-900',
         ]}
       >
         {ativo === a.id && <span class="absolute inset-x-6 top-0 h-0.5 rounded-full bg-brand" aria-hidden="true"></span>}

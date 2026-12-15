@@ -50,11 +50,11 @@ const total = semanas.reduce((a, s) => a + s.volume, 0);
             <stop offset="100%" stop-color="#DC2626" stop-opacity="0.02"></stop>
           </linearGradient>
         </defs>
-        <line x1="0" y1={altura} x2="100" y2={altura} stroke="#ffffff" stroke-opacity="0.14" stroke-width="0.4"></line>
+        <line x1="0" y1={altura} x2="100" y2={altura} stroke="#18181b" stroke-opacity="0.14" stroke-width="0.4"></line>
         <path d={area} fill="url(#preenche-volume)"></path>
         <polyline points={coords} fill="none" stroke="#DC2626" stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></polyline>
         {pontos.map((p) => (
-          <circle cx={p.x} cy={p.y} r="0.9" fill="#0A0A0A" stroke="#F87171" stroke-width="0.6" vector-effect="non-scaling-stroke"></circle>
+          <circle cx={p.x} cy={p.y} r="0.9" fill="#ffffff" stroke="#DC2626" stroke-width="0.6" vector-effect="non-scaling-stroke"></circle>
         ))}
       </svg>
       <ul class="mt-3 flex justify-between gap-1 text-[10px] text-zinc-500 tabular-nums">

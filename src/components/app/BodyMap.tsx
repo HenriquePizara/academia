@@ -16,11 +16,11 @@ interface Props {
 }
 
 const LEVEL_COLORS: Record<number, string> = {
-  0: '#222225', // inativo / sem estímulo
-  1: '#7c2d12', // ativação leve (30%)
-  2: '#ea580c', // ativação moderada (60%)
+  0: '#e4e4e7', // inativo / sem estímulo
+  1: '#fecaca', // ativação leve (30%)
+  2: '#f87171', // ativação moderada (60%)
   3: '#dc2626', // ativação alta (80%)
-  4: '#ef4444', // ativação máxima (100% - pico da rotina)
+  4: '#7f1d1d', // ativação máxima (100% - pico da rotina)
 };
 
 export default function BodyMap({
@@ -49,7 +49,7 @@ export default function BodyMap({
             <path
               key={`${slug}-${i}`}
               d={d}
-              className="fill-white/[0.03] stroke-white/[0.08] stroke-[1]"
+              className="fill-zinc-100 stroke-zinc-300 stroke-[1]"
             />
           )),
         )}
@@ -66,8 +66,8 @@ export default function BodyMap({
                 key={`${slug}-${i}`}
                 d={d}
                 style={{ fill }}
-                className={`cursor-pointer transition-all duration-200 stroke-[#0a0a0a] stroke-[1.5] hover:brightness-125 ${
-                  isSelected ? 'stroke-white stroke-[2.5] brightness-125' : ''
+                className={`cursor-pointer transition-all duration-200 stroke-white stroke-[1.5] hover:brightness-125 ${
+                  isSelected ? 'stroke-zinc-900 stroke-[2.5] brightness-125' : ''
                 }`}
                 onClick={() => setSelectedMuscle(slug)}
                 onMouseEnter={() => setSelectedMuscle(slug)}

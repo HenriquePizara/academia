@@ -91,11 +91,11 @@ export default function ActivityHeatmap({ treinos, className = '' }: Props) {
   }
 
   const LEVEL_CLASSES: Record<number, string> = {
-    0: 'bg-white/[0.04] border-white/[0.03]',
-    1: 'bg-red-950/70 border-red-800/40',
-    2: 'bg-red-600/80 border-red-500/50',
+    0: 'bg-zinc-100 border-zinc-200',
+    1: 'bg-red-200 border-red-300',
+    2: 'bg-red-400 border-red-500/50',
     3: 'bg-brand border-red-500/60',
-    4: 'bg-[#EF4444] border-red-400 shadow-sm shadow-red-500/50',
+    4: 'bg-[#7F1D1D] border-red-900 shadow-sm shadow-red-500/50',
   };
 
   const totalSessoesAno = treinos.length;
@@ -118,11 +118,11 @@ export default function ActivityHeatmap({ treinos, className = '' }: Props) {
         {/* Legenda */}
         <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
           <span>Menos</span>
-          <span className="w-2.5 h-2.5 rounded-sm bg-white/[0.04] border border-white/[0.05]" />
-          <span className="w-2.5 h-2.5 rounded-sm bg-red-950/70 border border-red-800/40" />
-          <span className="w-2.5 h-2.5 rounded-sm bg-red-600/80 border border-red-500/50" />
+          <span className="w-2.5 h-2.5 rounded-sm bg-zinc-100 border border-zinc-200" />
+          <span className="w-2.5 h-2.5 rounded-sm bg-red-200 border border-red-300" />
+          <span className="w-2.5 h-2.5 rounded-sm bg-red-400 border border-red-500/50" />
           <span className="w-2.5 h-2.5 rounded-sm bg-brand border border-red-500/60" />
-          <span className="w-2.5 h-2.5 rounded-sm bg-[#EF4444] border border-red-400" />
+          <span className="w-2.5 h-2.5 rounded-sm bg-[#7F1D1D] border border-red-900" />
           <span>Mais</span>
         </div>
       </div>
