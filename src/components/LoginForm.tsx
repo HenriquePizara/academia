@@ -62,7 +62,7 @@ export default function LoginForm() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full h-12 rounded-lg border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
+            className="w-full h-[52px] rounded-xl border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
             placeholder="seu@email.com"
           />
         </div>
@@ -77,7 +77,7 @@ export default function LoginForm() {
             autoComplete="current-password"
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
-            className="w-full h-12 rounded-lg border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
+            className="w-full h-[52px] rounded-xl border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
             placeholder="••••••••"
           />
         </div>
@@ -91,7 +91,7 @@ export default function LoginForm() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full h-12 rounded-lg bg-brand text-white font-bold text-sm hover:bg-brand-hover transition focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]"
+          className="w-full h-[52px] rounded-xl bg-brand text-white font-bold text-sm hover:bg-brand-hover transition focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]"
         >
           {loading && !loadingDemo ? 'Entrando...' : 'Entrar'}
         </button>

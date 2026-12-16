@@ -45,7 +45,7 @@ const treinosHeatmap = historico.map((h) => ({
   <!-- KPIs de Resumo -->
   <section aria-labelledby="titulo-kpi-evolucao" class="mb-8">
     <h2 id="titulo-kpi-evolucao" class="sr-only">Resumo</h2>
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       <StatCard rotulo="Esta semana" valor={semanaAtual.sessoes + (semanaAtual.sessoes === 1 ? " sessão" : " sessões")} detalhe={semanaAtual.volume.toLocaleString("pt-BR") + " kg de volume"} destaque />
       <StatCard rotulo="Sequência atual" valor={metricas.streak + " dias"} detalhe="sem quebrar a rotina" />
       <StatCard rotulo="Volume médio" valor={metricas.volumeMedio.toLocaleString("pt-BR") + " kg"} detalhe="por semana ativa" />

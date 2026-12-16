@@ -1,0 +1,96 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+export const prerender = true;
+---
+<BaseLayout title="Instalar o app | Academia" temaClaro>
+  <main class="flex-1 flex items-center justify-center px-4 py-12">
+    <div class="w-full max-w-[420px]">
+      <div class="text-center mb-6">
+        <img src="/icons/icon-192.png" alt="Ícone do app Academia" width="96" height="96" class="mx-auto rounded-3xl shadow-lg" />
+        <h1 class="mt-4 text-3xl font-black tracking-tight text-zinc-900" style="font-family: Oswald, sans-serif">App da Academia</h1>
+        <p class="mt-2 text-sm text-zinc-600">Instale no celular e abra direto na tela de login, sem passar pelo navegador.</p>
+      </div>
+
+      <div class="card space-y-4">
+        <button id="btn-instalar" type="button" class="btn-primary w-full" hidden>Instalar o app</button>
+        <p id="msg-aguardando" class="text-sm text-zinc-600 text-center">Preparando a instalação…</p>
+
+        <div id="instrucao-ios" hidden>
+          <p class="text-sm font-bold text-zinc-900">No iPhone:</p>
+          <ol class="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-zinc-700">
+            <li>Toque no botão <strong>Compartilhar</strong> do Safari.</li>
+            <li>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
+            <li>Confirme em <strong>Adicionar</strong>. O app abre na tela de login.</li>
+          </ol>
+        </div>
+
+        <div id="instrucao-android" hidden>
+          <p class="text-sm font-bold text-zinc-900">Se o botão não aparecer:</p>
+          <ol class="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-zinc-700">
+            <li>Toque no menu <strong>⋮</strong> do navegador.</li>
+            <li>Escolha <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</li>
+          </ol>
+        </div>
+
+        <p id="msg-instalado" class="text-sm font-semibold text-emerald-700 text-center" hidden>App instalado. Abrindo o login…</p>
+      </div>
+
+      <a href="/login" class="btn-secondary mt-4 w-full">Entrar sem instalar</a>
+    </div>
+  </main>
+
+  <script is:inline>
+    (function () {
+      var btn = document.getElementById('btn-instalar');
+      var aguardando = document.getElementById('msg-aguardando');
+      var ios = document.getElementById('instrucao-ios');
+      var android = document.getElementById('instrucao-android');
+      var instalado = document.getElementById('msg-instalado');
+      var promptEvent = null;
+
+      // Já aberto como app instalado: vai direto pro login.
+      var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (standalone) { window.location.replace('/login'); return; }
+
+      var isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+      if (isIOS) {
+        aguardando.hidden = true;
+        ios.hidden = false;
+      }
+
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        promptEvent = e;
+        aguardando.hidden = true;
+        btn.hidden = false;
+      });
+
+      // Se o navegador não oferecer o prompt em alguns segundos, mostra o caminho manual.
+      setTimeout(function () {
+        if (!promptEvent && !isIOS) {
+          aguardando.hidden = true;
+          android.hidden = false;
+        }
+      }, 3500);
+
+      btn.addEventListener('click', function () {
+        if (!promptEvent) return;
+        promptEvent.prompt();
+        promptEvent.userChoice.then(function (choice) {
+          if (choice.outcome === 'accepted') {
+            btn.hidden = true;
+            instalado.hidden = false;
+          }
+          promptEvent = null;
+        });
+      });
+
+      window.addEventListener('appinstalled', function () {
+        btn.hidden = true;
+        aguardando.hidden = true;
+        instalado.hidden = false;
+        setTimeout(function () { window.location.href = '/login'; }, 1200);
+      });
+    })();
+  </script>
+</BaseLayout>

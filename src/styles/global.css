@@ -192,3 +192,69 @@ html { scroll-behavior: smooth; }
 .tema-claro .hover\:border-white\/30:hover { border-color: #d4d4d8; }
 .tema-claro .divide-white\/5 > :not([hidden]) ~ :not([hidden]) { border-color: #e4e4e7; }
 .tema-claro .placeholder-zinc-500::placeholder { color: #a1a1aa; }
+
+/* ————— Grade padrão Comanda Hub (app do garçom, estilo iFood) —————
+   Referência: comanda-hub/src/pages/garcom.astro + design-system/MASTER.md
+   - grade rápida de 4 colunas com gap-2 (mesas) e seletores de 2 colunas
+   - grid de cards 2 colunas no celular, 3–4 no desktop, gap 16px
+   - cards rounded-2xl (16px), botões rounded-xl (12px), badges rounded-full
+   - sombra de card 0 2px 8px / 0 8px 24px; botão primário com sombra da marca
+   - botões nunca menores que 44px no celular (aqui 52px, cheios no card)
+   - barra inferior fixa com ícone + rótulo (AppLayout), header sticky
+   Aplicado só no escopo .tema-claro (login para frente); landing intocada. */
+.tema-claro .card,
+.tema-claro .card-interactive {
+  border-radius: 16px;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.08), 0 8px 24px rgba(24, 24, 27, 0.06);
+}
+.tema-claro .btn-primary {
+  height: 52px;
+  border-radius: 12px;
+  font-size: 15px;
+  box-shadow: 0 2px 4px rgba(220, 38, 38, 0.30), 0 4px 12px rgba(220, 38, 38, 0.20);
+}
+.tema-claro .btn-secondary {
+  height: 52px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.tema-claro .btn-ghost {
+  min-height: 44px;
+  border-radius: 12px;
+}
+.tema-claro .input-field {
+  height: 52px;
+  border-radius: 12px;
+  font-size: 16px; /* 16px evita zoom automático do iOS ao focar */
+}
+/* Grade rápida de atalhos (4 colunas, gap-2, como as mesas do garçom) */
+.tema-claro .grade-rapida {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.tema-claro .grade-rapida > a,
+.tema-claro .grade-rapida > button {
+  display: flex;
+  min-height: 64px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 4px;
+  border-radius: 16px;
+  border: 1px solid #e4e4e7;
+  background: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  color: #27272a;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.06);
+}
+.tema-claro .grade-rapida > a:active,
+.tema-claro .grade-rapida > button:active {
+  border-color: rgba(220, 38, 38, 0.6);
+  background: #fef2f2;
+}
+/* Sem rolagem horizontal no celular, mesmo com grade cheia */
+.tema-claro { overflow-x: clip; }

@@ -37,6 +37,16 @@ const abasAdmin = [
   ...abasPersonal,
 ];
 
+const icones: Record<string, string> = {
+  treino: 'M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11',
+  evolucao: 'M4 19V10M10 19V5M16 19v-8M22 19H2',
+  historico: 'M12 8v4l3 2M3.5 12a8.5 8.5 0 1 1 2.5 6M3.5 12H7M3.5 12l1-3.5',
+  anamnese: 'M8 3h8M9 3a3 3 0 0 0-3 3v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6a3 3 0 0 0-3-3M9 12h6M9 16h4',
+  personal_alunos: 'M16 19a4 4 0 0 0-8 0M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z',
+  personal_novo: 'M12 5v14M5 12h14',
+  personal_exercicios: 'M4 6h16M4 12h16M4 18h10',
+  admin: 'M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6l7-3Z',
+};
 const abas = isAdmin ? abasAdmin : isPersonal ? abasPersonal : abasAluno;
 const homeHref = isAdmin ? '/app/admin' : isPersonal ? '/app/personal' : '/app';
 const brandLabel = isAdmin ? 'PAINEL DO ADMIN' : isPersonal ? 'PAINEL DO PERSONAL' : 'MEU TREINO';
@@ -47,6 +57,15 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
 <head>
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#DC2626" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Academia" />
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+
 <title>{title}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -56,7 +75,7 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
 <header class="sticky top-0 z-40 border-b border-zinc-200 bg-white/90 backdrop-blur-xl">
   <div class="mx-auto max-w-[1120px] px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
     <a href={homeHref} class="flex items-center gap-2.5 shrink-0">
-      <span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white font-black" style="font-family: Oswald, sans-serif">A</span>
+      <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-white font-black" style="font-family: Oswald, sans-serif">A</span>
       <span class="hidden sm:block text-sm font-bold tracking-[0.12em] text-zinc-900" style="font-family: Oswald, sans-serif">{brandLabel}</span>
       <span class="sm:hidden text-sm font-bold tracking-wide text-zinc-900" style="font-family: Oswald, sans-serif">ACADEMIA</span>
     </a>
@@ -104,6 +123,7 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
         ]}
       >
         {ativo === a.id && <span class="absolute inset-x-6 top-0 h-0.5 rounded-full bg-brand" aria-hidden="true"></span>}
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class:list={[ativo === a.id ? 'text-brand' : 'text-zinc-400']} aria-hidden="true"><path d={icones[a.id]} /></svg>
         {a.label}
       </a>
     ))}
@@ -114,6 +134,13 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
     await fetch('/api/auth/logout', { method: 'POST' });
     window.location.href = '/';
   });
+</script>
+<script is:inline>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+    });
+  }
 </script>
 </body>
 </html>

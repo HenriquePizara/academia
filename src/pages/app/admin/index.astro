@@ -43,7 +43,7 @@ const fmtData = (d: Date | string) =>
 
   <section aria-labelledby="indicadores-admin" class="mb-10">
     <h2 id="indicadores-admin" class="sr-only">Indicadores da academia</h2>
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       <StatCard rotulo="Usuários" valor={usuarios.length} detalhe="nesta academia" destaque={true} />
       <StatCard rotulo="Alunos" valor={alunos.length} detalhe="matriculados" />
       <StatCard rotulo="Personals" valor={personals.length} detalhe="treinadores" />

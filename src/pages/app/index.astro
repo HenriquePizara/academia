@@ -43,6 +43,14 @@ const fmtData = (iso: string | null) =>
     </p>
   </header>
 
+  <nav aria-label="Atalhos" class="grade-rapida mb-8">
+    <a href="/app"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11" /></svg>Treinos</a>
+    <a href="/app/evolucao"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 19V10M10 19V5M16 19v-8M22 19H2" /></svg>Evolução</a>
+    <a href="/app/historico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 8v4l3 2M3.5 12a8.5 8.5 0 1 1 2.5 6M3.5 12H7M3.5 12l1-3.5" /></svg>Histórico</a>
+    <a href="/app/anamnese"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3h8M9 3a3 3 0 0 0-3 3v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6a3 3 0 0 0-3-3M9 12h6M9 16h4" /></svg>Anamnese</a>
+  </nav>
+
+
   {treinos.length > 0 && (
     <section aria-label="Treino de hoje" class="mb-8">
       {treinoHoje ? (
@@ -66,7 +74,7 @@ const fmtData = (iso: string | null) =>
 
   <section aria-labelledby="titulo-indicadores" class="mb-8">
     <h2 id="titulo-indicadores" class="sr-only">Indicadores</h2>
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       <StatCard rotulo="Sequência" valor={metricas.streak + " dias"} detalhe="dias seguidos de treino" destaque={metricas.streak > 0} />
       <StatCard rotulo="Sessões" valor={metricas.sessoesConcluidas} detalhe="concluídas em 8 semanas" />
       <StatCard rotulo="Volume médio" valor={metricas.volumeMedio.toLocaleString("pt-BR") + " kg"} detalhe="por semana ativa" />

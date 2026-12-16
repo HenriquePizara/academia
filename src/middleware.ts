@@ -10,6 +10,11 @@ const PUBLIC_PATHS = [
   '/privacidade',
   '/termos',
   '/cookies',
+  // PWA: instalar e offline são públicos (o link de instalação abre sem login).
+  '/instalar',
+  '/offline',
+  '/manifest.webmanifest',
+  '/sw.js',
   // Webhook do Mercado Pago: o MP chama sem sessão; a segurança é o
   // fetch-back + x-signature dentro do handler, nunca o corpo sozinho.
   '/api/webhooks/mercadopago',
@@ -18,7 +23,9 @@ const PUBLIC_API_PATHS = ['/api/auth/login', '/api/auth/register'];
 const PUBLIC_PREFIXES = ['/api/auth/login', '/api/auth/register'];
 
 export const onRequest = defineMiddleware(async (context, next) => {
-  const { pathname } = context.url;
+  // Normaliza a barra final: no prerender o pathname vem como /instalar/
+  // e escapava da comparacao exata com PUBLIC_PATHS.
+  const pathname = context.url.pathname.replace(/\/+$/, "") || "/";
 
   const isPublic =
     PUBLIC_PATHS.includes(pathname) ||
