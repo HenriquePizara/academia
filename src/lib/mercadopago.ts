@@ -148,6 +148,7 @@ export interface PixChargeInput {
   payerEmail: string;
   payerFirstName: string;
   payerLastName: string;
+  description?: string;
   /** Minutos até expirar o QR. Padrão: 30. */
   expiresInMinutes?: number;
 }
@@ -165,7 +166,7 @@ export async function createPixCharge(input: PixChargeInput): Promise<PixChargeR
   const expiresAt = new Date(Date.now() + (input.expiresInMinutes ?? 30) * 60 * 1000);
   const payload = buildPixChargePayload({
     amount: input.amount,
-    description: `${PLAN_NAME} — mensalidade`,
+    description: input.description || `${PLAN_NAME} — mensalidade`,
     externalReference: input.externalReference,
     payerEmail: input.payerEmail,
     payerFirstName: input.payerFirstName,
@@ -233,14 +234,16 @@ export interface PreapprovalInput {
   externalReference: string;
   payerEmail: string;
   amount: number;
+  reason?: string;
+  backUrl?: string;
 }
 
 export async function createPreapproval(input: PreapprovalInput): Promise<MpPreapproval> {
   const payload = buildPreapprovalPayload({
-    reason: PLAN_NAME,
+    reason: input.reason || PLAN_NAME,
     externalReference: input.externalReference,
     payerEmail: input.payerEmail,
-    backUrl: `${getMpAppUrl()}/app/admin`,
+    backUrl: input.backUrl || `${getMpAppUrl()}/app/admin`,
     amount: input.amount,
     currency: PLAN_CURRENCY,
   });

@@ -1,0 +1,83 @@
+---
+import { formatarReais } from '../../lib/comercial';
+import { getAcademiaPorSlug, listarProdutos } from '../../lib/comercial-queries';
+
+const { slug } = Astro.params;
+const academia = slug ? await getAcademiaPorSlug(slug) : null;
+if (!academia) return new Response('Academia não encontrada', { status: 404 });
+const produtos = (await listarProdutos(academia.id, true)).filter((p) => p.precos.length > 0);
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+---
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loja {academia.nome}</title>
+</head>
+<body class="bg-zinc-50 text-zinc-900 antialiased">
+  <main class="mx-auto max-w-[880px] px-4 py-10">
+    <h1 class="text-3xl font-bold">{academia.nome}</h1>
+    <p class="mt-1 text-sm text-zinc-500">Escolha um plano e pague com Pix ou cartão.</p>
+
+    <div class="mt-8 grid gap-4 sm:grid-cols-2">
+      {produtos.map((p) => (
+        <article class="rounded-2xl border border-zinc-200 bg-white p-5">
+          <h2 class="font-bold">{p.nome}</h2>
+          {p.descricao && <p class="mt-1 text-sm text-zinc-500">{p.descricao}</p>}
+          <p class="mt-2 text-sm">{p.duracaoDias} dias de acesso</p>
+          <p class="mt-1 text-2xl font-bold text-red-700">{formatarReais(p.precos[0].valorCentavos)}</p>
+          <button class="btn-comprar mt-4 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white"
+            data-produto={p.id} data-preco={p.precos[0].id} data-nome={p.nome}>Comprar</button>
+        </article>
+      ))}
+      {produtos.length === 0 && <p class="text-sm text-zinc-500">Nenhum produto à venda no momento.</p>}
+    </div>
+
+    <form id="checkout" class="mt-8 hidden rounded-2xl border border-zinc-200 bg-white p-5 space-y-3">
+      <h2 class="font-bold">Finalizar: <span id="produto-nome"></span></h2>
+      <input name="nome" required placeholder="Seu nome" class={inputCls} />
+      <input name="email" type="email" required placeholder="Seu e-mail" class={inputCls} />
+      <input name="telefone" placeholder="WhatsApp (opcional)" class={inputCls} />
+      <input name="cupomCodigo" placeholder="Cupom de desconto (opcional)" class={inputCls} />
+      <div class="flex gap-4 text-sm">
+        <label class="flex items-center gap-2"><input type="radio" name="metodo" value="PIX" checked /> Pix</label>
+        <label class="flex items-center gap-2"><input type="radio" name="metodo" value="CARTAO" /> Cartão recorrente</label>
+      </div>
+      <button class="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white">Pagar</button>
+      <p id="msg" class="text-sm"></p>
+      <div id="pix"></div>
+    </form>
+  </main>
+  <script is:inline define:vars={{ slug }}>
+    let produtoId = null, precoId = null;
+    document.querySelectorAll('.btn-comprar').forEach((b) => b.addEventListener('click', () => {
+      produtoId = b.dataset.produto; precoId = b.dataset.preco;
+      document.getElementById('produto-nome').textContent = b.dataset.nome;
+      document.getElementById('checkout').classList.remove('hidden');
+      document.getElementById('checkout').scrollIntoView({ behavior: 'smooth' });
+    }));
+    document.getElementById('checkout').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const msg = document.getElementById('msg');
+      msg.textContent = 'Gerando cobrança...';
+      const res = await fetch('/api/loja/checkout', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug, produtoId, precoId, nome: f.get('nome'), email: f.get('email'),
+          telefone: f.get('telefone') || undefined, cupomCodigo: f.get('cupomCodigo') || undefined,
+          metodo: f.get('metodo') }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (json.initPoint) { location.href = json.initPoint; return; }
+      if (json.qrCode) {
+        msg.textContent = 'Pague o Pix abaixo. Após a confirmação, seu acesso é ativado.';
+        document.getElementById('pix').innerHTML =
+          (json.qrCodeBase64 ? `<img alt="QR Code Pix" class="h-56 w-56" src="data:image/png;base64,${json.qrCodeBase64}" />` : '') +
+          `<textarea readonly class="mt-3 w-full rounded-xl border border-zinc-300 p-3 text-xs">${json.qrCode}</textarea>`;
+        return;
+      }
+      msg.textContent = json.error || 'Não foi possível gerar a cobrança.';
+    });
+  </script>
+</body>
+</html>

@@ -11,6 +11,7 @@ interface Props {
     | 'personal_alunos'
     | 'personal_novo'
     | 'personal_exercicios'
+    | 'personal_produtos'
     | 'admin';
 }
 
@@ -30,6 +31,7 @@ const abasPersonal = [
   { id: 'personal_alunos', label: 'Alunos', href: '/app/personal' },
   { id: 'personal_novo', label: 'Novo treino', href: '/app/personal/treino/novo' },
   { id: 'personal_exercicios', label: 'Exercícios', href: '/app/personal/exercicios' },
+  { id: 'personal_produtos', label: 'Produtos', href: '/app/personal/produtos' },
 ];
 
 const abasAdmin = [
@@ -45,6 +47,7 @@ const icones: Record<string, string> = {
   personal_alunos: 'M16 19a4 4 0 0 0-8 0M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z',
   personal_novo: 'M12 5v14M5 12h14',
   personal_exercicios: 'M4 6h16M4 12h16M4 18h10',
+  personal_produtos: 'M4 7h16l-1.5 9h-13L4 7Zm0 0-1-3H1m6 16a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm11 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z',
   admin: 'M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6l7-3Z',
 };
 const abas = isAdmin ? abasAdmin : isPersonal ? abasPersonal : abasAluno;
@@ -112,7 +115,7 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
 {/* Navegação inferior no celular: mesmos destinos do menu, alvos de 56px,
     seção ativa com texto em vermelho + barra superior, nunca só por cor. */}
 <nav aria-label="Seções da conta" class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 backdrop-blur-xl" style="padding-bottom: env(safe-area-inset-bottom);">
-  <div class={`mx-auto grid max-w-[1120px] ${abas.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+  <div class={`mx-auto grid max-w-[1120px] ${abas.length >= 5 ? 'grid-cols-5' : abas.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
     {abas.map((a) => (
       <a
         href={a.href}

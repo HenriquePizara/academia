@@ -1,0 +1,123 @@
+---
+import AppLayout from '../../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../../lib/auth';
+import { formatarReais } from '../../../lib/comercial';
+import { listarCarrinhos, listarCupons, listarPedidos, listarProdutos, getAcademiaPorSlug } from '../../../lib/comercial-queries';
+import { db, schema } from '../../../db/client';
+import { eq } from 'drizzle-orm';
+
+const user = getAuthUser(Astro.cookies);
+if (!user || (user.role !== 'personal' && user.role !== 'admin')) return Astro.redirect('/app', 302);
+const [produtos, cupons, pedidos, carrinhos, academia] = await Promise.all([
+  listarProdutos(user.academiaId), listarCupons(user.academiaId),
+  listarPedidos(user.academiaId), listarCarrinhos(user.academiaId),
+  db.select().from(schema.academias).where(eq(schema.academias.id, user.academiaId)).limit(1).then(r => r[0]),
+]);
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+---
+<AppLayout ativo="personal_produtos" title="Produtos e vendas | Academia">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">Produtos e vendas</h1>
+    <p class="mt-1 text-sm text-zinc-500">Loja pública: <a class="font-semibold text-red-700 underline" href={`/loja/${academia?.slug}`}>/loja/{academia?.slug}</a></p>
+  </header>
+
+  <section class="mb-10 grid gap-6 lg:grid-cols-2">
+    <form id="form-produto" class="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3">
+      <h2 class="font-bold">Novo produto</h2>
+      <input name="nome" required placeholder="Nome (ex.: Plano mensal)" class={inputCls} />
+      <textarea name="descricao" placeholder="Descrição" class={inputCls}></textarea>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="text-xs font-semibold text-zinc-600">Valor (R$)<input name="valor" type="number" step="0.01" min="0.01" required class={inputCls} /></label>
+        <label class="text-xs font-semibold text-zinc-600">Duração (dias)<input name="duracaoDias" type="number" value="30" min="1" class={inputCls} /></label>
+        <label class="text-xs font-semibold text-zinc-600">Tipo
+          <select name="tipo" class={inputCls}><option value="PLANO">Plano</option><option value="EVENTO">Evento</option><option value="AVULSO">Avulso</option></select></label>
+        <label class="text-xs font-semibold text-zinc-600">Status
+          <select name="status" class={inputCls}><option value="ATIVO">Ativo na loja</option><option value="RASCUNHO">Rascunho</option><option value="INATIVO">Inativo</option></select></label>
+      </div>
+      <label class="flex items-center gap-2 text-sm"><input name="recorrente" type="checkbox" /> Cobrança recorrente no cartão</label>
+      <button class="rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white">Criar produto</button>
+      <p id="msg-produto" class="text-sm"></p>
+    </form>
+
+    <form id="form-cupom" class="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3">
+      <h2 class="font-bold">Novo cupom</h2>
+      <input name="codigo" required placeholder="Código (ex.: BEMVINDO10)" class={inputCls} />
+      <div class="grid grid-cols-2 gap-3">
+        <label class="text-xs font-semibold text-zinc-600">Tipo
+          <select name="tipo" class={inputCls}><option value="PERCENTUAL">Percentual %</option><option value="FIXO">Valor fixo R$</option></select></label>
+        <label class="text-xs font-semibold text-zinc-600">Valor<input name="valor" type="number" step="0.01" min="0.01" required class={inputCls} /></label>
+        <label class="text-xs font-semibold text-zinc-600">Validade<input name="validade" type="date" class={inputCls} /></label>
+        <label class="text-xs font-semibold text-zinc-600">Limite de usos<input name="limiteUsos" type="number" min="1" class={inputCls} /></label>
+      </div>
+      <button class="rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white">Criar cupom</button>
+      <p id="msg-cupom" class="text-sm"></p>
+    </form>
+  </section>
+
+  <section class="mb-10">
+    <h2 class="mb-3 text-xl font-bold">Produtos ({produtos.length})</h2>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {produtos.map((p) => (
+        <article class="rounded-2xl border border-zinc-200 bg-white p-5">
+          <p class="text-xs font-bold uppercase text-zinc-500">{p.tipo} · {p.status}</p>
+          <h3 class="mt-1 font-bold">{p.nome}</h3>
+          {p.descricao && <p class="mt-1 text-sm text-zinc-500">{p.descricao}</p>}
+          <p class="mt-2 text-sm">{p.duracaoDias} dias</p>
+          {p.precos.map((pr) => <p class="text-lg font-bold text-red-700">{formatarReais(pr.valorCentavos)}{pr.recorrente ? '/mês' : ''}</p>)}
+        </article>
+      ))}
+      {produtos.length === 0 && <p class="text-sm text-zinc-500">Nenhum produto ainda. Crie o primeiro acima.</p>}
+    </div>
+  </section>
+
+  <section class="mb-10">
+    <h2 class="mb-3 text-xl font-bold">Cupons ({cupons.length})</h2>
+    <ul class="space-y-2">{cupons.map((c) => (
+      <li class="rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm">
+        <strong>{c.codigo}</strong> — {c.tipo === 'PERCENTUAL' ? `${c.valor}%` : formatarReais(c.valor)}
+        · usos {c.usos}{c.limiteUsos ? `/${c.limiteUsos}` : ''}{c.validade ? ` · até ${c.validade}` : ''} · {c.ativo ? 'ativo' : 'inativo'}
+      </li>))}</ul>
+  </section>
+
+  <section class="mb-10">
+    <h2 class="mb-3 text-xl font-bold">Pedidos / assinaturas vendidas ({pedidos.length})</h2>
+    <ul class="space-y-2">{pedidos.map((p) => (
+      <li class="rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm">
+        <strong>{p.produtoNome}</strong> — {p.compradorNome} ({p.compradorEmail}) · {formatarReais(p.valorCentavos)}
+        {p.descontoCentavos > 0 && ` (desconto ${formatarReais(p.descontoCentavos)})`} · {p.metodo ?? '-'} · <strong>{p.status}</strong>
+        {p.vigenciaFim && ` · vigência até ${p.vigenciaFim}`}
+      </li>))}</ul>
+  </section>
+
+  <section>
+    <h2 class="mb-3 text-xl font-bold">Carrinhos ({carrinhos.length})</h2>
+    <ul class="space-y-2">{carrinhos.map((c) => (
+      <li class="rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm">
+        {c.nome ?? 'Sem nome'} ({c.email ?? '-'}) · {c.valorCentavos ? formatarReais(c.valorCentavos) : '-'} · <strong>{c.status}</strong> · {c.ultimoPasso ?? ''}
+      </li>))}</ul>
+  </section>
+
+  <script is:inline>
+    async function enviar(formId, url, montar, msgId) {
+      const form = document.getElementById(formId);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const dados = montar(new FormData(form));
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) });
+        const json = await res.json().catch(() => ({}));
+        document.getElementById(msgId).textContent = res.ok ? 'Salvo. Atualizando...' : (json.error || 'Erro ao salvar');
+        if (res.ok) setTimeout(() => location.reload(), 600);
+      });
+    }
+    enviar('form-produto', '/api/personal/produtos', (f) => ({
+      nome: f.get('nome'), descricao: f.get('descricao') || undefined, tipo: f.get('tipo'), status: f.get('status'),
+      duracaoDias: Number(f.get('duracaoDias')), valorCentavos: Math.round(Number(f.get('valor')) * 100),
+      recorrente: f.get('recorrente') === 'on',
+    }), 'msg-produto');
+    enviar('form-cupom', '/api/personal/cupons', (f) => ({
+      codigo: f.get('codigo'), tipo: f.get('tipo'),
+      valor: f.get('tipo') === 'PERCENTUAL' ? Number(f.get('valor')) : Math.round(Number(f.get('valor')) * 100),
+      validade: f.get('validade') || null, limiteUsos: f.get('limiteUsos') ? Number(f.get('limiteUsos')) : null,
+    }), 'msg-cupom');
+  </script>
+</AppLayout>
