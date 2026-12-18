@@ -708,3 +708,240 @@ export type ClienteArquivo = typeof clienteArquivos.$inferSelect;
 export type Feedback = typeof feedbacks.$inferSelect;
 export type DiarioRegistro = typeof diarioRegistros.$inferSelect;
 export type NotaCliente = typeof notasCliente.$inferSelect;
+
+// Fase 4 — bibliotecas e conteúdo: modelos reutilizáveis de treino, dieta
+// (cardápio) e cardio do tenant, técnicas de treino, cursos com aulas por
+// URL, grupos de clientes e desafios com participantes/progresso. Aplicar
+// um modelo clona os registros reais das fases anteriores (treinos,
+// planos_alimentares, planos_cardio) sem alterar o modelo. Toda tabela
+// carrega academiaId; isolamento nas queries (bibliotecas-queries.ts).
+export const modeloTipoEnum = pgEnum('modelo_tipo', ['TREINO', 'DIETA', 'CARDIO']);
+
+export const modelos = pgTable(
+  'modelos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    tipo: modeloTipoEnum('tipo').notNull(),
+    titulo: varchar('titulo', { length: 160 }).notNull(),
+    descricao: text('descricao'),
+    objetivo: varchar('objetivo', { length: 160 }),
+    // Campos do modelo de cardio (nulos nos demais tipos).
+    modalidade: varchar('modalidade', { length: 80 }),
+    frequenciaSemana: integer('frequencia_semana'),
+    duracaoMin: integer('duracao_min'),
+    intensidade: varchar('intensidade', { length: 80 }),
+    // Meta do modelo de dieta.
+    kcalMeta: integer('kcal_meta'),
+    observacoes: text('observacoes'),
+    ativo: boolean('ativo').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('modelos_academia_idx').on(t.academiaId),
+    index('modelos_tipo_idx').on(t.tipo),
+  ],
+);
+
+export const modeloTreinoExercicios = pgTable(
+  'modelo_treino_exercicios',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    modeloId: uuid('modelo_id').notNull().references(() => modelos.id, { onDelete: 'cascade' }),
+    exercicioId: uuid('exercicio_id').notNull().references(() => exercicios.id, { onDelete: 'restrict' }),
+    series: integer('series').notNull().default(3),
+    repeticoes: varchar('repeticoes', { length: 32 }),
+    carga: numeric('carga', { precision: 8, scale: 2 }),
+    descansoSegundos: integer('descanso_segundos'),
+    ordem: integer('ordem').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('modelo_treino_ex_academia_idx').on(t.academiaId),
+    index('modelo_treino_ex_modelo_idx').on(t.modeloId),
+  ],
+);
+
+export const modeloRefeicoes = pgTable(
+  'modelo_refeicoes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    modeloId: uuid('modelo_id').notNull().references(() => modelos.id, { onDelete: 'cascade' }),
+    nome: varchar('nome', { length: 120 }).notNull(),
+    horario: varchar('horario', { length: 5 }),
+    ordem: integer('ordem').notNull().default(0),
+    observacoes: text('observacoes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('modelo_refeicoes_academia_idx').on(t.academiaId),
+    index('modelo_refeicoes_modelo_idx').on(t.modeloId),
+  ],
+);
+
+export const modeloRefeicaoAlimentos = pgTable(
+  'modelo_refeicao_alimentos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    refeicaoId: uuid('refeicao_id').notNull().references(() => modeloRefeicoes.id, { onDelete: 'cascade' }),
+    alimentoId: uuid('alimento_id').notNull().references(() => alimentos.id, { onDelete: 'restrict' }),
+    quantidade: numeric('quantidade', { precision: 6, scale: 2 }).notNull().default('1'),
+    observacoes: text('observacoes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('modelo_ref_alim_academia_idx').on(t.academiaId),
+    index('modelo_ref_alim_refeicao_idx').on(t.refeicaoId),
+  ],
+);
+
+export const tecnicas = pgTable(
+  'tecnicas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    nome: varchar('nome', { length: 160 }).notNull(),
+    descricao: text('descricao'),
+    // Vídeo da técnica por URL (upload real é fase posterior, como na Fase 3).
+    videoUrl: text('video_url'),
+    grupoMuscular: varchar('grupo_muscular', { length: 40 }),
+    ativo: boolean('ativo').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('tecnicas_academia_nome_key').on(t.academiaId, t.nome),
+    index('tecnicas_academia_idx').on(t.academiaId),
+  ],
+);
+
+export const cursos = pgTable(
+  'cursos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    titulo: varchar('titulo', { length: 160 }).notNull(),
+    descricao: text('descricao'),
+    capaUrl: text('capa_url'),
+    // Aluno só enxerga curso publicado (e aulas publicadas).
+    publicado: boolean('publicado').notNull().default(false),
+    ordem: integer('ordem').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('cursos_academia_idx').on(t.academiaId)],
+);
+
+export const cursoAulas = pgTable(
+  'curso_aulas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    cursoId: uuid('curso_id').notNull().references(() => cursos.id, { onDelete: 'cascade' }),
+    titulo: varchar('titulo', { length: 160 }).notNull(),
+    descricao: text('descricao'),
+    url: text('url').notNull(),
+    duracaoMin: integer('duracao_min'),
+    ordem: integer('ordem').notNull().default(0),
+    publicado: boolean('publicado').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('curso_aulas_academia_idx').on(t.academiaId),
+    index('curso_aulas_curso_idx').on(t.cursoId),
+  ],
+);
+
+export const grupos = pgTable(
+  'grupos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    nome: varchar('nome', { length: 160 }).notNull(),
+    descricao: text('descricao'),
+    ativo: boolean('ativo').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('grupos_academia_nome_key').on(t.academiaId, t.nome),
+    index('grupos_academia_idx').on(t.academiaId),
+  ],
+);
+
+export const grupoMembros = pgTable(
+  'grupo_membros',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    grupoId: uuid('grupo_id').notNull().references(() => grupos.id, { onDelete: 'cascade' }),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('grupo_membros_grupo_cliente_key').on(t.grupoId, t.clienteId),
+    index('grupo_membros_academia_idx').on(t.academiaId),
+    index('grupo_membros_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export const desafios = pgTable(
+  'desafios',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    grupoId: uuid('grupo_id').references(() => grupos.id, { onDelete: 'set null' }),
+    titulo: varchar('titulo', { length: 160 }).notNull(),
+    descricao: text('descricao'),
+    inicio: date('inicio'),
+    fim: date('fim'),
+    metaDescricao: varchar('meta_descricao', { length: 160 }),
+    metaValor: numeric('meta_valor', { precision: 10, scale: 2 }),
+    unidade: varchar('unidade', { length: 32 }),
+    ativo: boolean('ativo').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('desafios_academia_idx').on(t.academiaId),
+    index('desafios_grupo_idx').on(t.grupoId),
+  ],
+);
+
+export const desafioParticipantes = pgTable(
+  'desafio_participantes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    desafioId: uuid('desafio_id').notNull().references(() => desafios.id, { onDelete: 'cascade' }),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+    progresso: numeric('progresso', { precision: 10, scale: 2 }).notNull().default('0'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('desafio_part_desafio_cliente_key').on(t.desafioId, t.clienteId),
+    index('desafio_part_academia_idx').on(t.academiaId),
+    index('desafio_part_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export type Modelo = typeof modelos.$inferSelect;
+export type ModeloTreinoExercicio = typeof modeloTreinoExercicios.$inferSelect;
+export type ModeloRefeicao = typeof modeloRefeicoes.$inferSelect;
+export type Tecnica = typeof tecnicas.$inferSelect;
+export type Curso = typeof cursos.$inferSelect;
+export type CursoAula = typeof cursoAulas.$inferSelect;
+export type Grupo = typeof grupos.$inferSelect;
+export type GrupoMembro = typeof grupoMembros.$inferSelect;
+export type Desafio = typeof desafios.$inferSelect;
+export type DesafioParticipante = typeof desafioParticipantes.$inferSelect;
