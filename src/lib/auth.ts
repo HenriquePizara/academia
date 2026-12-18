@@ -1,10 +1,25 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import type { AstroCookies } from 'astro';
-import { DEFAULT_ACADEMIA_ID, type Role } from './tenant';
+import { eq } from 'drizzle-orm';
+import { db, schema } from '../db/client';
+import type { Role } from './tenant';
 
-const JWT_SECRET =
-  process.env.JWT_SECRET ?? 'dev-secret-troque-em-producao-com-64-caracteres';
+// QA médios 18/12/2026: sem segredo fallback. JWT_SECRET precisa estar
+// definido (mínimo 32 caracteres) em qualquer ambiente — produção, dev e
+// teste usam env explícita. Sem ele, assinar/verificar falha fechado em
+// vez de aceitar um segredo conhecido do código.
+export function resolverSegredoJwt(
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const segredo = env.JWT_SECRET;
+  if (!segredo || segredo.length < 32) {
+    throw new Error(
+      'JWT_SECRET ausente ou curto demais (mínimo 32 caracteres) — configure a variável de ambiente',
+    );
+  }
+  return segredo;
+}
 
 const TOKEN_EXPIRATION = '7d';
 const COOKIE_NAME = 'academia_token';
@@ -14,8 +29,6 @@ export interface AuthUser {
   email: string;
   nome: string;
   role: Role;
-  /** Tenant do usuário. Tokens antigos (pré-multi-academia) não trazem o
-   * campo e caem na academia padrão, para não derrubar sessões ativas. */
   academiaId: string;
 }
 
@@ -30,36 +43,72 @@ export async function comparePassword(senha: string, hash: string): Promise<bool
 export function signToken(user: AuthUser): string {
   return jwt.sign(
     { email: user.email, nome: user.nome, role: user.role, academiaId: user.academiaId },
-    JWT_SECRET,
+    resolverSegredoJwt(),
     { subject: user.id, expiresIn: TOKEN_EXPIRATION },
   );
 }
 
+/** Só as claims do token (sem banco). Uso interno; rotas usam getAuthUser. */
 export function verifyToken(token: string): AuthUser | null {
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as jwt.JwtPayload & {
+    const payload = jwt.verify(token, resolverSegredoJwt()) as jwt.JwtPayload & {
       email: string;
       nome: string;
       role: Role;
       academiaId?: string;
     };
-    if (!payload.sub || !payload.email) return null;
+    if (!payload.sub || !payload.email || !payload.academiaId) return null;
     return {
       id: payload.sub,
       email: payload.email,
       nome: payload.nome,
       role: payload.role,
-      academiaId: payload.academiaId ?? DEFAULT_ACADEMIA_ID,
+      academiaId: payload.academiaId,
     };
-  } catch {
+  } catch (e) {
+    // Segredo mal configurado é erro de operação: falha fechado (sobe),
+    // não vira "não autenticado" silencioso.
+    if (e instanceof Error && e.message.startsWith('JWT_SECRET')) throw e;
     return null;
   }
 }
 
-export function getAuthUser(cookies: AstroCookies): AuthUser | null {
+/**
+ * Usuário autenticado REVALIDADO no banco a cada requisição (QA médios
+ * 18/12/2026): o token só prova identidade (sub); existência, ativo,
+ * role, e-mail, nome e academia valem os do banco. Usuário excluído/
+ * desativado, academia desativada ou role rebaixado refletem na hora,
+ * mesmo com token de 7 dias ainda válido. Sem cache.
+ */
+export async function getAuthUser(cookies: AstroCookies): Promise<AuthUser | null> {
   const token = cookies.get(COOKIE_NAME)?.value;
   if (!token) return null;
-  return verifyToken(token);
+  const claims = verifyToken(token);
+  if (!claims) return null;
+
+  const [row] = await db
+    .select({
+      id: schema.users.id,
+      email: schema.users.email,
+      nome: schema.users.nome,
+      role: schema.users.role,
+      academiaId: schema.users.academiaId,
+      ativo: schema.users.ativo,
+      academiaAtiva: schema.academias.ativa,
+    })
+    .from(schema.users)
+    .innerJoin(schema.academias, eq(schema.academias.id, schema.users.academiaId))
+    .where(eq(schema.users.id, claims.id))
+    .limit(1);
+
+  if (!row || !row.ativo || !row.academiaAtiva) return null;
+  return {
+    id: row.id,
+    email: row.email,
+    nome: row.nome,
+    role: row.role,
+    academiaId: row.academiaId,
+  };
 }
 
 export function setAuthCookie(cookies: AstroCookies, token: string): void {

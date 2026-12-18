@@ -25,7 +25,7 @@ function erro(e: unknown) {
 }
 
 export const GET: APIRoute = async ({ cookies }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   try {
     return Response.json(await getPlataforma(user));
@@ -33,7 +33,7 @@ export const GET: APIRoute = async ({ cookies }) => {
 };
 
 export const POST: APIRoute = async ({ cookies, request }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   const body = await request.json().catch(() => null);
   if (!body || !isPlataformaTipo(body.tipo)) {
@@ -48,7 +48,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
 };
 
 export const DELETE: APIRoute = async ({ cookies, url }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   const tipo = url.searchParams.get('tipo');
   const registroId = url.searchParams.get('registroId');

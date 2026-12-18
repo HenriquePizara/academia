@@ -4,8 +4,8 @@ import { getAuthUser } from './auth';
 import { ETAPAS, isEtapa, validarCliente, type ClienteFiltros } from './clientes';
 import type { CrmUser } from './clientes-queries';
 
-export function treinadorCrm(cookies: Parameters<typeof getAuthUser>[0]): CrmUser | null {
-  const user = getAuthUser(cookies);
+export async function treinadorCrm(cookies: Parameters<typeof getAuthUser>[0]): Promise<CrmUser | null> {
+  const user = await getAuthUser(cookies);
   return user && (user.role === 'personal' || user.role === 'admin') ? user : null;
 }
 
@@ -49,7 +49,7 @@ export function parseClienteBody(body: unknown) {
   const parsed = ClienteBodySchema.safeParse(body);
   if (!parsed.success) {
     return { erro: Response.json(
-      { error: parsed.error.errors[0]?.message ?? 'Dados inválidos' }, { status: 400 },
+      { error: parsed.error.issues[0]?.message ?? 'Dados inválidos' }, { status: 400 },
     ) };
   }
   const d = parsed.data;

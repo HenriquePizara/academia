@@ -8,7 +8,7 @@ import {
 // POST responde/atualiza a própria resposta (0–10 + comentário).
 // Aluno não vê relatórios nem respostas de outros.
 export const GET: APIRoute = async ({ cookies }) => {
-  const user = getAuthUser(cookies);
+  const user = await getAuthUser(cookies);
   if (!user) return Response.json({ error: 'Não autenticado' }, { status: 401 });
   if (user.role !== 'aluno') {
     return Response.json({ error: 'Área do aluno' }, { status: 403 });
@@ -17,7 +17,7 @@ export const GET: APIRoute = async ({ cookies }) => {
 };
 
 export const POST: APIRoute = async ({ cookies, request }) => {
-  const user = getAuthUser(cookies);
+  const user = await getAuthUser(cookies);
   if (!user) return Response.json({ error: 'Não autenticado' }, { status: 401 });
   const body = await request.json().catch(() => null);
   if (!body) return Response.json({ error: 'Corpo inválido' }, { status: 400 });

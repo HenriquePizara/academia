@@ -5,7 +5,7 @@ import { filtrosDaUrl, semAcesso, treinadorCrm } from '../../../../lib/clientes-
 
 // Exporta a lista já filtrada (mesmos parâmetros da tela de clientes).
 export const GET: APIRoute = async ({ cookies, url }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   const clientes = await listarClientes(user, filtrosDaUrl(url));
   const csv = gerarCsvClientes(clientes.map((c) => ({

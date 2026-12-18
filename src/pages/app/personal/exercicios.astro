@@ -3,7 +3,7 @@ import AppLayout from '../../../layouts/AppLayout.astro';
 import { getAuthUser } from '../../../lib/auth';
 import { listarExerciciosCatalogo, GRUPO_LABEL } from '../../../lib/queries';
 
-const user = getAuthUser(Astro.cookies);
+const user = await getAuthUser(Astro.cookies);
 if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
   return Astro.redirect('/app', 302);
 }

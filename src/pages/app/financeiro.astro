@@ -6,7 +6,7 @@ import {
   CONTESTACAO_STATUS_LABEL, formatarCentavos, TRANSACAO_STATUS_LABEL,
 } from '../../lib/financeiro';
 
-const user = getAuthUser(Astro.cookies);
+const user = await getAuthUser(Astro.cookies);
 if (!user) return Astro.redirect('/login', 302);
 if (user.role !== 'aluno') return Astro.redirect('/app/personal/financeiro', 302);
 const dados: any = await getFinanceiro(user, Astro.url.searchParams.get('mes'));

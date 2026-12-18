@@ -9,7 +9,7 @@ import { erroResposta } from '../../../lib/clientes-http';
 // Fase 3 — visão do aluno: lê a própria prescrição (sem notas internas) e
 // registra feedback/diário. Sem cadastro de cliente vinculado, 404 claro.
 async function contexto(cookies: Parameters<typeof getAuthUser>[0]) {
-  const user = getAuthUser(cookies);
+  const user = await getAuthUser(cookies);
   if (!user || user.role !== 'aluno') return null;
   const cliente = await clienteDoAluno(user);
   return cliente ? { user, cliente } : null;

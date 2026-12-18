@@ -39,7 +39,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
   const parsed = RegisterSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.errors[0]?.message ?? 'Dados inválidos' },
+      { error: parsed.error.issues[0]?.message ?? 'Dados inválidos' },
       { status: 400 },
     );
   }

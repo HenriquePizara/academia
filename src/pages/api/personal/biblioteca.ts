@@ -15,7 +15,7 @@ const naoEncontrado = () =>
   Response.json({ error: 'Registro não encontrado nesta academia' }, { status: 404 });
 
 export const GET: APIRoute = async ({ cookies }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   if (!(await temPermissao(user, 'biblioteca'))) {
     return Response.json({ error: 'Sem permissão de biblioteca nesta academia' }, { status: 403 });
@@ -24,7 +24,7 @@ export const GET: APIRoute = async ({ cookies }) => {
 };
 
 export const POST: APIRoute = async ({ cookies, request }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   if (!(await temPermissao(user, 'biblioteca'))) {
     return Response.json({ error: 'Sem permissão de biblioteca nesta academia' }, { status: 403 });
@@ -57,7 +57,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
 };
 
 export const DELETE: APIRoute = async ({ cookies, url }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   if (!(await temPermissao(user, 'biblioteca'))) {
     return Response.json({ error: 'Sem permissão de biblioteca nesta academia' }, { status: 403 });

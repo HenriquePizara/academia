@@ -5,7 +5,7 @@ import { getPlataforma } from '../../../lib/plataforma-queries';
 import { EVENTOS_WEBHOOK, PERMISSAO_LABEL } from '../../../lib/plataforma';
 import { formatarCentavos } from '../../../lib/financeiro';
 
-const user = getAuthUser(Astro.cookies);
+const user = await getAuthUser(Astro.cookies);
 if (!user) return Astro.redirect('/login', 302);
 if (user.role === 'aluno') return Astro.redirect('/app/nps', 302);
 const dados: any = await getPlataforma(user);

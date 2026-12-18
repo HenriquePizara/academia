@@ -12,22 +12,22 @@ const Schema = z.object({
   produtoId: z.string().uuid().nullable().optional(),
 }).refine((d) => d.tipo !== 'PERCENTUAL' || d.valor <= 100, { message: 'Percentual máximo é 100' });
 
-function treinador(cookies: Parameters<typeof getAuthUser>[0]) {
-  const user = getAuthUser(cookies);
+async function treinador(cookies: Parameters<typeof getAuthUser>[0]) {
+  const user = await getAuthUser(cookies);
   return user && (user.role === 'personal' || user.role === 'admin') ? user : null;
 }
 
 export const GET: APIRoute = async ({ cookies }) => {
-  const user = treinador(cookies);
+  const user = await treinador(cookies);
   if (!user) return Response.json({ error: 'Acesso restrito a treinadores' }, { status: 403 });
   return Response.json({ cupons: await listarCupons(user.academiaId) });
 };
 
 export const POST: APIRoute = async ({ cookies, request }) => {
-  const user = treinador(cookies);
+  const user = await treinador(cookies);
   if (!user) return Response.json({ error: 'Acesso restrito a treinadores' }, { status: 403 });
   const parsed = Schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: parsed.error.errors[0]?.message ?? 'Dados inválidos' }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? 'Dados inválidos' }, { status: 400 });
   try {
     const cupom = await criarCupom({ ...parsed.data, academiaId: user.academiaId });
     return Response.json({ success: true, cupom }, { status: 201 });

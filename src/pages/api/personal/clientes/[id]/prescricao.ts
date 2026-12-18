@@ -11,14 +11,14 @@ import {
 // arquivos, feedbacks, diário, notas); POST cria um registro por `tipo`;
 // DELETE ?tipo=&registroId= exclui.
 export const GET: APIRoute = async ({ cookies, params }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   const dados = await getPrescricao(user, params.id!);
   return dados ? Response.json(dados) : naoEncontrado();
 };
 
 export const POST: APIRoute = async ({ cookies, params, request }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   const body = await request.json().catch(() => null);
   if (!body || !isRegistroTipo(body.tipo)) {
@@ -33,7 +33,7 @@ export const POST: APIRoute = async ({ cookies, params, request }) => {
 };
 
 export const DELETE: APIRoute = async ({ cookies, params, url }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   const tipo = url.searchParams.get('tipo');
   const registroId = url.searchParams.get('registroId');

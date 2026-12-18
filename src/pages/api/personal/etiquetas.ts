@@ -9,13 +9,13 @@ const Schema = z.object({
 });
 
 export const GET: APIRoute = async ({ cookies }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   return Response.json({ etiquetas: await listarEtiquetas(user.academiaId) });
 };
 
 export const POST: APIRoute = async ({ cookies, request }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   const parsed = Schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: 'Nome da etiqueta obrigatório' }, { status: 400 });

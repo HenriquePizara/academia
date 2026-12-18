@@ -6,7 +6,7 @@ import FrequenciaChart from '../../components/app/FrequenciaChart.astro';
 import { getAuthUser } from '../../lib/auth';
 import { listarTreinosDoAluno, metricasEvolucao } from '../../lib/queries';
 
-const user = getAuthUser(Astro.cookies);
+const user = await getAuthUser(Astro.cookies);
 if (!user) return Astro.redirect('/login', 302);
 
 const [treinos, metricas] = await Promise.all([

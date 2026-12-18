@@ -9,7 +9,7 @@ const Schema = z.object({
 });
 
 export const PUT: APIRoute = async ({ cookies, params, request }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   const parsed = Schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: 'Nome da etiqueta obrigatório' }, { status: 400 });
@@ -22,7 +22,7 @@ export const PUT: APIRoute = async ({ cookies, params, request }) => {
 };
 
 export const DELETE: APIRoute = async ({ cookies, params }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   const ok = await excluirEtiqueta(user.academiaId, params.id!);
   return ok

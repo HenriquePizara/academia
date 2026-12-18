@@ -30,14 +30,14 @@ const AtualizarUsuarioSchema = z.object({
   senha: z.string().min(6, 'Senha deve ter pelo menos 6 caracteres').max(128).optional(),
 });
 
-function erroAdmin(user: ReturnType<typeof getAuthUser>): string | null {
+function erroAdmin(user: Awaited<ReturnType<typeof getAuthUser>>): string | null {
   if (!user) return 'Não autenticado';
   if (user.role !== 'admin') return 'Acesso restrito ao admin da academia';
   return null;
 }
 
 export const POST: APIRoute = async ({ cookies, request }) => {
-  const user = getAuthUser(cookies);
+  const user = await getAuthUser(cookies);
   const erro = erroAdmin(user);
   if (erro) return Response.json({ error: erro }, { status: user ? 403 : 401 });
 
@@ -51,7 +51,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   const parsed = CriarUsuarioSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.errors[0]?.message ?? 'Dados inválidos' },
+      { error: parsed.error.issues[0]?.message ?? 'Dados inválidos' },
       { status: 400 },
     );
   }
@@ -70,7 +70,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
 };
 
 export const PATCH: APIRoute = async ({ cookies, request }) => {
-  const user = getAuthUser(cookies);
+  const user = await getAuthUser(cookies);
   const erro = erroAdmin(user);
   if (erro) return Response.json({ error: erro }, { status: user ? 403 : 401 });
 
@@ -84,7 +84,7 @@ export const PATCH: APIRoute = async ({ cookies, request }) => {
   const parsed = AtualizarUsuarioSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.errors[0]?.message ?? 'Dados inválidos' },
+      { error: parsed.error.issues[0]?.message ?? 'Dados inválidos' },
       { status: 400 },
     );
   }

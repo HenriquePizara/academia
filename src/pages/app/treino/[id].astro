@@ -6,7 +6,7 @@ import { getTreinoCompleto, hojeISO } from '../../../lib/queries';
 import { and, eq } from 'drizzle-orm';
 import { db, schema } from '../../../db/client';
 
-const user = getAuthUser(Astro.cookies);
+const user = await getAuthUser(Astro.cookies);
 if (!user) return Astro.redirect('/login', 302);
 
 const resultado = await getTreinoCompleto(Astro.params.id ?? "", user.id, user.academiaId);

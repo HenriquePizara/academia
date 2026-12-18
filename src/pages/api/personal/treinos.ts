@@ -21,7 +21,7 @@ const TreinoSchema = z.object({
 });
 
 export const POST: APIRoute = async ({ cookies, request }) => {
-  const user = getAuthUser(cookies);
+  const user = await getAuthUser(cookies);
   if (!user) return Response.json({ error: 'Não autenticado' }, { status: 401 });
   if (user.role !== 'personal' && user.role !== 'admin') {
     return Response.json({ error: 'Acesso restrito a treinadores' }, { status: 403 });
@@ -37,7 +37,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   const parsed = TreinoSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.errors[0]?.message ?? 'Dados inválidos' },
+      { error: parsed.error.issues[0]?.message ?? 'Dados inválidos' },
       { status: 400 },
     );
   }
@@ -60,7 +60,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
 };
 
 export const DELETE: APIRoute = async ({ cookies, request }) => {
-  const user = getAuthUser(cookies);
+  const user = await getAuthUser(cookies);
   if (!user) return Response.json({ error: 'Não autenticado' }, { status: 401 });
   if (user.role !== 'personal' && user.role !== 'admin') {
     return Response.json({ error: 'Acesso restrito a treinadores' }, { status: 403 });

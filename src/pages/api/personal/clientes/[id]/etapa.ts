@@ -11,7 +11,7 @@ const Schema = z.object({
 });
 
 export const PUT: APIRoute = async ({ cookies, params, request }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   const parsed = Schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: 'Etapa inválida' }, { status: 400 });

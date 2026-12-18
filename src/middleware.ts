@@ -25,6 +25,41 @@ const PUBLIC_PREFIXES = ['/api/auth/login', '/api/auth/register', '/loja/', '/ap
   // de API do tenant (hash no banco) conferida dentro do handler.
   '/api/integracao/'];
 
+
+// Headers de segurança (QA médios 18/12/2026) em TODAS as respostas,
+// públicas e autenticadas. CSP compatível com o app real: scripts e
+// estilos inline do Astro/React, fontes do Google, imagens https/data/
+// blob por URL (foto de evolução, logo), PWA (manifest/service worker) e
+// redirect de checkout do Mercado Pago. HSTS vem do nginx do Dokku.
+const HEADERS_SEGURANCA: Record<string, string> = {
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' https: data: blob:",
+    "media-src 'self' https: data: blob:",
+    "connect-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "form-action 'self' https://www.mercadopago.com.br https://www.mercadolibre.com",
+  ].join('; '),
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(self)',
+};
+
+function comHeadersSeguranca(res: Response): Response {
+  for (const [nome, valor] of Object.entries(HEADERS_SEGURANCA)) {
+    if (!res.headers.has(nome)) res.headers.set(nome, valor);
+  }
+  return res;
+}
+
 export const onRequest = defineMiddleware(async (context, next) => {
   // Normaliza a barra final: no prerender o pathname vem como /instalar/
   // e escapava da comparacao exata com PUBLIC_PATHS.
@@ -39,19 +74,19 @@ export const onRequest = defineMiddleware(async (context, next) => {
     pathname.match(/\.(js|css|png|jpg|jpeg|gif|svg|webp|ico|woff2?|ttf)$/);
 
   if (isPublic) {
-    return next();
+    return comHeadersSeguranca(await next());
   }
 
-  const user = getAuthUser(context.cookies);
+  const user = await getAuthUser(context.cookies);
 
   if (!user) {
     if (pathname.startsWith('/api/')) {
-      return new Response(JSON.stringify({ error: 'Não autenticado' }), {
+      return comHeadersSeguranca(new Response(JSON.stringify({ error: 'Não autenticado' }), {
         status: 401,
         headers: { 'Content-Type': 'application/json' },
-      });
+      }));
     }
-    return context.redirect('/login', 302);
+    return comHeadersSeguranca(context.redirect('/login', 302));
   }
 
   context.locals.user = user;
@@ -60,12 +95,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (pathname.startsWith('/app/admin') || pathname.startsWith('/api/admin')) {
     if (!isAdmin(user)) {
       if (pathname.startsWith('/api/')) {
-        return new Response(JSON.stringify({ error: 'Acesso restrito ao admin da academia' }), {
+        return comHeadersSeguranca(new Response(JSON.stringify({ error: 'Acesso restrito ao admin da academia' }), {
           status: 403,
           headers: { 'Content-Type': 'application/json' },
-        });
+        }));
       }
-      return context.redirect('/app', 302);
+      return comHeadersSeguranca(context.redirect('/app', 302));
     }
   }
 
@@ -73,20 +108,20 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (pathname.startsWith('/app/personal') || pathname.startsWith('/api/personal')) {
     if (!isTreinador(user)) {
       if (pathname.startsWith('/api/')) {
-        return new Response(JSON.stringify({ error: 'Acesso restrito a treinadores' }), {
+        return comHeadersSeguranca(new Response(JSON.stringify({ error: 'Acesso restrito a treinadores' }), {
           status: 403,
           headers: { 'Content-Type': 'application/json' },
-        });
+        }));
       }
-      return context.redirect('/app', 302);
+      return comHeadersSeguranca(context.redirect('/app', 302));
     }
   }
 
   // /app redireciona por papel: admin -> /app/admin, personal -> /app/personal.
   if (pathname === '/app') {
-    if (isAdmin(user)) return context.redirect('/app/admin', 302);
-    if (isTreinador(user)) return context.redirect('/app/personal', 302);
+    if (isAdmin(user)) return comHeadersSeguranca(context.redirect('/app/admin', 302));
+    if (isTreinador(user)) return comHeadersSeguranca(context.redirect('/app/personal', 302));
   }
 
-  return next();
+  return comHeadersSeguranca(await next());
 });

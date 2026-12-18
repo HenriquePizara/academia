@@ -10,7 +10,7 @@ import {
 } from '../../../../lib/clientes-queries';
 import { buildWhatsAppLinkParaAluno, formatarTelefone } from '../../../../lib/telefone';
 
-const user = getAuthUser(Astro.cookies);
+const user = await getAuthUser(Astro.cookies);
 if (!user || (user.role !== 'personal' && user.role !== 'admin')) return Astro.redirect('/app', 302);
 
 const filtros = filtrosDaUrl(Astro.url);

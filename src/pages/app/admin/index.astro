@@ -11,7 +11,7 @@ import {
 import { ASSINATURA_STATUS_LABEL } from '../../../lib/assinatura';
 import { buildWhatsAppLinkParaAluno, formatarTelefone } from '../../../lib/telefone';
 
-const user = getAuthUser(Astro.cookies);
+const user = await getAuthUser(Astro.cookies);
 if (!user || !isAdmin(user)) {
   return Astro.redirect('/app', 302);
 }

@@ -4,7 +4,7 @@ import TreinoBuilder from '../../../../components/personal/TreinoBuilder';
 import { getAuthUser } from '../../../../lib/auth';
 import { getUsuarioDoTenant, listarAlunosDoPersonal, listarExerciciosCatalogo } from '../../../../lib/queries';
 
-const user = getAuthUser(Astro.cookies);
+const user = await getAuthUser(Astro.cookies);
 if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
   return Astro.redirect('/app', 302);
 }

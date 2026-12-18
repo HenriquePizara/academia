@@ -4,7 +4,7 @@ import { getAuthUser } from '../../../../../lib/auth';
 import { ARQUIVO_LABEL, variacao } from '../../../../../lib/prescricao';
 import { getPrescricao } from '../../../../../lib/prescricao-queries';
 
-const user = getAuthUser(Astro.cookies);
+const user = await getAuthUser(Astro.cookies);
 if (!user || (user.role !== 'personal' && user.role !== 'admin')) return Astro.redirect('/app', 302);
 const dados = await getPrescricao(user, Astro.params.id!);
 if (!dados) return Astro.redirect('/app/personal/clientes', 302);

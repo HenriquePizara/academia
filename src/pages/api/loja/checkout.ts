@@ -31,7 +31,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   if (!limite.allowed) return respostaRateLimit(limite.retryAfterSeconds);
 
   const parsed = Schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: parsed.error.errors[0]?.message ?? 'Dados inválidos' }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? 'Dados inválidos' }, { status: 400 });
   const academia = await getAcademiaPorSlug(parsed.data.slug);
   if (!academia) return Response.json({ error: 'Academia não encontrada' }, { status: 404 });
 

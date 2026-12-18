@@ -8,6 +8,10 @@ export default function LoginForm() {
   const [senha, setSenha] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // Só aparece quando o mesmo e-mail+senha existe em mais de uma
+  // academia e o servidor pede o identificador (slug) do tenant.
+  const [academiaSlug, setAcademiaSlug] = useState('');
+  const [precisaAcademia, setPrecisaAcademia] = useState(false);
 
   const executarLogin = async (eEmail: string, eSenha: string, redirectUrl = '/app') => {
     setLoading(true);
@@ -17,10 +21,17 @@ export default function LoginForm() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: eEmail, senha: eSenha }),
+        body: JSON.stringify({
+          email: eEmail,
+          senha: eSenha,
+          ...(academiaSlug.trim() ? { academiaSlug: academiaSlug.trim() } : {}),
+        }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erro ao entrar');
+      if (!res.ok) {
+        if (data.code === 'ACADEMIA_NECESSARIA') setPrecisaAcademia(true);
+        throw new Error(data.error || 'Erro ao entrar');
+      }
       window.location.href = redirectUrl;
     } catch (err: any) {
       setError(err.message || 'Erro ao entrar');
@@ -67,6 +78,24 @@ export default function LoginForm() {
             placeholder="••••••••"
           />
         </div>
+
+        {precisaAcademia && (
+          <div>
+            <label htmlFor="login-academia" className="block text-sm font-medium text-zinc-300 mb-1.5">
+              Academia (identificador)
+            </label>
+            <input
+              id="login-academia"
+              type="text"
+              required
+              autoComplete="organization"
+              value={academiaSlug}
+              onChange={(e) => setAcademiaSlug(e.target.value)}
+              className="w-full h-[52px] rounded-xl border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
+              placeholder="ex.: academia"
+            />
+          </div>
+        )}
 
         {error && (
           <div role="alert" className="rounded-lg bg-red-500/10 border border-red-500/30 px-3.5 py-2.5 text-sm text-red-300">

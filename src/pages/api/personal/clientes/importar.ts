@@ -4,7 +4,7 @@ import { erroResposta, semAcesso, treinadorCrm } from '../../../../lib/clientes-
 
 // Aceita o CSV cru (text/csv) ou JSON { csv: "..." }.
 export const POST: APIRoute = async ({ cookies, request }) => {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   const tipo = request.headers.get('content-type') ?? '';
   let csv = '';

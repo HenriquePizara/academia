@@ -15,22 +15,22 @@ const Schema = z.object({
   recorrente: z.boolean().default(false),
 });
 
-function treinador(cookies: Parameters<typeof getAuthUser>[0]) {
-  const user = getAuthUser(cookies);
+async function treinador(cookies: Parameters<typeof getAuthUser>[0]) {
+  const user = await getAuthUser(cookies);
   return user && (user.role === 'personal' || user.role === 'admin') ? user : null;
 }
 
 export const GET: APIRoute = async ({ cookies }) => {
-  const user = treinador(cookies);
+  const user = await treinador(cookies);
   if (!user) return Response.json({ error: 'Acesso restrito a treinadores' }, { status: 403 });
   return Response.json({ produtos: await listarProdutos(user.academiaId) });
 };
 
 export const POST: APIRoute = async ({ cookies, request }) => {
-  const user = treinador(cookies);
+  const user = await treinador(cookies);
   if (!user) return Response.json({ error: 'Acesso restrito a treinadores' }, { status: 403 });
   const parsed = Schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: parsed.error.errors[0]?.message ?? 'Dados inválidos' }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? 'Dados inválidos' }, { status: 400 });
   const res = await criarProdutoComPreco({ ...parsed.data, academiaId: user.academiaId });
   return Response.json({ success: true, ...res }, { status: 201 });
 };

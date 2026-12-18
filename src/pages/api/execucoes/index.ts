@@ -14,7 +14,7 @@ const ExecucaoSchema = z.object({
 });
 
 export const GET: APIRoute = async ({ cookies }) => {
-  const user = getAuthUser(cookies);
+  const user = await getAuthUser(cookies);
   if (!user) return Response.json({ error: 'Não autenticado' }, { status: 401 });
 
   const historico = await historicoExecucoes(user.id, 30, user.academiaId);
@@ -27,7 +27,7 @@ export const GET: APIRoute = async ({ cookies }) => {
 };
 
 export const POST: APIRoute = async ({ cookies, request }) => {
-  const user = getAuthUser(cookies);
+  const user = await getAuthUser(cookies);
   if (!user) return Response.json({ error: 'Não autenticado' }, { status: 401 });
 
   let body: unknown;
@@ -40,7 +40,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   const parsed = ExecucaoSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.errors[0]?.message ?? 'Dados inválidos' },
+      { error: parsed.error.issues[0]?.message ?? 'Dados inválidos' },
       { status: 400 },
     );
   }

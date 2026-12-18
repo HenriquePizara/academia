@@ -10,18 +10,18 @@ const AnamneseSchema = z.object({
   lesoes: z.string().max(2000).optional().default(''),
   doencasCronicas: z.string().max(2000).optional().default(''),
   medicamento: z.string().max(2000).optional().default(''),
-  consentimento: z.literal(true, { errorMap: () => ({ message: 'É necessário autorizar o uso dos dados de saúde' }) }),
+  consentimento: z.literal(true, { message: 'É necessário autorizar o uso dos dados de saúde' }),
 });
 
 export const GET: APIRoute = async ({ cookies }) => {
-  const user = getAuthUser(cookies);
+  const user = await getAuthUser(cookies);
   if (!user) return Response.json({ error: 'Não autenticado' }, { status: 401 });
   const anamnese = await getAnamnese(user.id, user.academiaId);
   return Response.json({ anamnese: anamnese ? { respostas: anamnese.respostas, updatedAt: anamnese.updatedAt } : null });
 };
 
 export const PUT: APIRoute = async ({ cookies, request }) => {
-  const user = getAuthUser(cookies);
+  const user = await getAuthUser(cookies);
   if (!user) return Response.json({ error: 'Não autenticado' }, { status: 401 });
 
   let body: unknown;
@@ -34,7 +34,7 @@ export const PUT: APIRoute = async ({ cookies, request }) => {
   const parsed = AnamneseSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.errors[0]?.message ?? 'Dados inválidos' },
+      { error: parsed.error.issues[0]?.message ?? 'Dados inválidos' },
       { status: 400 },
     );
   }

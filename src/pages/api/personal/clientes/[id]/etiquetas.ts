@@ -6,7 +6,7 @@ import { erroResposta, naoEncontrado, semAcesso, treinadorCrm } from '../../../.
 const Schema = z.object({ etiquetaId: z.string().uuid() });
 
 async function executar(cookies: Parameters<typeof treinadorCrm>[0], id: string, request: Request, vincular: boolean) {
-  const user = treinadorCrm(cookies);
+  const user = await treinadorCrm(cookies);
   if (!user) return semAcesso();
   const parsed = Schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: 'etiquetaId inválido' }, { status: 400 });

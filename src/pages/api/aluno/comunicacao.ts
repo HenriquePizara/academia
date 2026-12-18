@@ -9,8 +9,8 @@ import { erroResposta } from '../../../lib/clientes-http';
 // Fase 5 — visão do aluno: agenda dele (confirma presença), chat com o
 // treinador, feed do tenant (post/curtida/comentário) e notificações.
 // Aluno não cria evento nem template.
-function aluno(cookies: Parameters<typeof getAuthUser>[0]) {
-  const user = getAuthUser(cookies);
+async function aluno(cookies: Parameters<typeof getAuthUser>[0]) {
+  const user = await getAuthUser(cookies);
   return user && user.role === 'aluno' ? user : null;
 }
 
@@ -24,7 +24,7 @@ const TIPOS_ALUNO = [
 ];
 
 export const GET: APIRoute = async ({ cookies, url }) => {
-  const user = aluno(cookies);
+  const user = await aluno(cookies);
   if (!user) return semAcesso();
   if (url.searchParams.get('conversa') === '1') {
     const dados = await getComunicacao(user);
@@ -36,7 +36,7 @@ export const GET: APIRoute = async ({ cookies, url }) => {
 };
 
 export const POST: APIRoute = async ({ cookies, request }) => {
-  const user = aluno(cookies);
+  const user = await aluno(cookies);
   if (!user) return semAcesso();
   const body = await request.json().catch(() => null);
   if (!body || !isComunicacaoTipo(body.tipo) || !TIPOS_ALUNO.includes(body.tipo)) {
@@ -51,7 +51,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
 };
 
 export const DELETE: APIRoute = async ({ cookies, url }) => {
-  const user = aluno(cookies);
+  const user = await aluno(cookies);
   if (!user) return semAcesso();
   const tipo = url.searchParams.get('tipo');
   const registroId = url.searchParams.get('registroId');
