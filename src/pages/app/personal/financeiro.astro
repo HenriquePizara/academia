@@ -1,0 +1,297 @@
+---
+import AppLayout from '../../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../../lib/auth';
+import { getFinanceiro } from '../../../lib/financeiro-queries';
+import {
+  CONTESTACAO_STATUS_LABEL, formatarCentavos, METODO_LABEL,
+  SAQUE_STATUS_LABEL, TRANSACAO_STATUS_LABEL,
+} from '../../../lib/financeiro';
+
+const user = getAuthUser(Astro.cookies);
+if (!user) return Astro.redirect('/login', 302);
+if (user.role === 'aluno') return Astro.redirect('/app/financeiro', 302);
+const dados: any = await getFinanceiro(user, Astro.url.searchParams.get('mes'));
+const r = dados.relatorio;
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+const cardCls = 'rounded-2xl border border-zinc-200 bg-white p-5';
+const btnCls = 'rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white';
+const btn2Cls = 'rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold text-zinc-700';
+const fmtData = (d: string | null) => (d ? d.split('-').reverse().join('/') : '—');
+const cards = [
+  { label: 'Recebido no mês', valor: r.recebido },
+  { label: 'A receber no mês', valor: r.aReceber },
+  { label: 'Vencido (inadimplência)', valor: r.vencido },
+  { label: 'Despesas pagas no mês', valor: r.despesas },
+  { label: 'Saldo do mês', valor: r.saldo },
+];
+---
+<AppLayout ativo="personal_financeiro" title="Financeiro | Academia">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">Financeiro</h1>
+    <p class="mt-1 text-sm text-zinc-500">
+      Transações, mensalidades, relatórios, saques e contestações de {dados.mes}.
+      Saque aqui é só solicitação/aprovação interna e contestação é só registro:
+      nenhum dinheiro se move pelo sistema. Checkout segue sem cobrar até
+      configurar as credenciais do Mercado Pago e o webhook.
+    </p>
+    <p id="msg" class="mt-2 text-sm font-semibold"></p>
+    <form method="get" class="mt-3 flex max-w-sm gap-2">
+      <input name="mes" type="month" value={dados.mes} class={inputCls} />
+      <button class={btn2Cls}>Ver mês</button>
+      <a class={btn2Cls} href={`/api/personal/financeiro?formato=csv&mes=${dados.mes}`}>Exportar CSV</a>
+    </form>
+  </header>
+
+  <div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+    {cards.map((c) => (
+      <section class={cardCls}>
+        <p class="text-xs font-semibold uppercase tracking-wide text-zinc-500">{c.label}</p>
+        <p class:list={['mt-1 text-xl font-bold', c.valor < 0 ? 'text-red-700' : 'text-zinc-900']}>{formatarCentavos(c.valor)}</p>
+      </section>
+    ))}
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="space-y-6">
+      <section class={cardCls}>
+        <h2 class="font-bold">Nova cobrança / mensalidade</h2>
+        <form data-tipo="cobranca" class="mt-3 space-y-2">
+          <select name="clienteId" required class={inputCls}>
+            <option value="">Escolher cliente</option>
+            {dados.clientes.map((c: any) => <option value={c.id}>{c.nome}</option>)}
+          </select>
+          <div class="grid grid-cols-2 gap-2">
+            <input name="valor" required placeholder="Valor (ex.: 149,90)" class={inputCls} />
+            <input name="vencimento" type="date" required class={inputCls} />
+          </div>
+          <input name="descricao" placeholder="Descrição (ex.: Mensalidade de dezembro)" class={inputCls} />
+          <button class={btnCls}>Gerar cobrança pendente</button>
+        </form>
+        <form data-tipo="transacao" class="mt-5 space-y-2 border-t border-zinc-100 pt-4">
+          <h3 class="font-bold">Lançar transação</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <select name="tipoTransacao" class={inputCls}>
+              <option value="RECEITA">Receita</option>
+              <option value="DESPESA">Despesa</option>
+            </select>
+            <input name="valor" required placeholder="Valor (ex.: 500,00)" class={inputCls} />
+          </div>
+          <input name="categoria" required placeholder="Categoria (ex.: Mensalidade, Aluguel, Equipamento)" class={inputCls} />
+          <input name="descricao" required placeholder="Descrição" class={inputCls} />
+          <select name="clienteId" class={inputCls}>
+            <option value="">Sem cliente (só admin)</option>
+            {dados.clientes.map((c: any) => <option value={c.id}>{c.nome}</option>)}
+          </select>
+          <div class="grid grid-cols-3 gap-2">
+            <select name="status" class={inputCls}>
+              <option value="PENDENTE">Pendente</option>
+              <option value="PAGO">Pago</option>
+            </select>
+            <select name="metodo" class={inputCls}>
+              <option value="">Método</option>
+              <option value="PIX">Pix</option><option value="CARTAO">Cartão</option>
+              <option value="BOLETO">Boleto</option><option value="DINHEIRO">Dinheiro</option>
+              <option value="TRANSFERENCIA">Transferência</option><option value="OUTRO">Outro</option>
+            </select>
+            <input name="vencimento" type="date" class={inputCls} />
+          </div>
+          <button class={btnCls}>Lançar</button>
+        </form>
+      </section>
+
+      <section class={cardCls}>
+        <h2 class="font-bold">Relatório por categoria</h2>
+        <ul class="mt-2 space-y-1 text-sm text-zinc-600">
+          {dados.porCategoria.map((c: any) => (
+            <li><strong class="text-zinc-900">{c.chave}</strong> — recebido {formatarCentavos(c.recebido)} · despesas {formatarCentavos(c.despesas)} · pendente {formatarCentavos(c.pendente)}</li>
+          ))}
+          {dados.porCategoria.length === 0 && <li>Nenhuma transação ainda.</li>}
+        </ul>
+        <h2 class="mt-5 font-bold">Relatório por cliente</h2>
+        <ul class="mt-2 space-y-1 text-sm text-zinc-600">
+          {dados.porCliente.map((c: any) => (
+            <li><strong class="text-zinc-900">{c.chave}</strong> — recebido {formatarCentavos(c.recebido)} · pendente {formatarCentavos(c.pendente)}</li>
+          ))}
+          {dados.porCliente.length === 0 && <li>Nenhum cliente com transação ainda.</li>}
+        </ul>
+        {user.role === 'admin' && (
+          <>
+            <h2 class="mt-5 font-bold">Pedidos e assinaturas (leitura)</h2>
+            <p class="mt-1 text-sm text-zinc-500">
+              Fonte de verdade do checkout, sem duplicar no livro. {dados.pedidos.length} pedido(s),
+              {' '}{dados.assinaturas.length} assinatura(s) da academia.
+            </p>
+            <ul class="mt-2 space-y-1 text-sm text-zinc-600">
+              {dados.pedidos.map((p: any) => (
+                <li>{p.compradorNome} — {formatarCentavos(p.valorCentavos)} · {p.status}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <section class={cardCls}>
+        <h2 class="font-bold">Solicitações de saque</h2>
+        <p class="mt-1 text-sm text-zinc-500">
+          Só registro e aprovação interna (admin). O destino é gravado mascarado;
+          a transferência, se houver, é feita fora do sistema.
+        </p>
+        {dados.saques.map((s: any) => (
+          <article class="mt-4 border-t border-zinc-100 pt-3 text-sm">
+            <p><strong>{formatarCentavos(s.valorCentavos)}</strong> → {s.destinoMascarado}
+              {' '}· {SAQUE_STATUS_LABEL[s.status as keyof typeof SAQUE_STATUS_LABEL] ?? s.status}</p>
+            {s.observacoes && <p class="text-zinc-500">{s.observacoes}</p>}
+            {user.role === 'admin' && s.status === 'SOLICITADA' && (
+              <div class="mt-2 flex gap-2">
+                <form data-tipo="decidir_saque"><input type="hidden" name="saqueId" value={s.id} />
+                  <input type="hidden" name="status" value="APROVADA" /><button class={btn2Cls}>Aprovar</button></form>
+                <form data-tipo="decidir_saque"><input type="hidden" name="saqueId" value={s.id} />
+                  <input type="hidden" name="status" value="RECUSADA" /><button class={btn2Cls}>Recusar</button></form>
+              </div>
+            )}
+            {user.role === 'admin' && s.status === 'APROVADA' && (
+              <form data-tipo="decidir_saque" class="mt-2"><input type="hidden" name="saqueId" value={s.id} />
+                <input type="hidden" name="status" value="PAGA" /><button class={btn2Cls}>Marcar paga manualmente</button></form>
+            )}
+            {s.status === 'SOLICITADA' && (
+              <button data-excluir="saque" data-id={s.id} class="mt-2 font-semibold text-red-700">Excluir solicitação</button>
+            )}
+          </article>
+        ))}
+        {dados.saques.length === 0 && <p class="mt-2 text-sm text-zinc-500">Nenhuma solicitação.</p>}
+        <form data-tipo="saque" class="mt-5 space-y-2 border-t border-zinc-100 pt-4">
+          <h3 class="font-bold">Solicitar saque</h3>
+          <input name="valor" required placeholder="Valor (ex.: 500,00)" class={inputCls} />
+          <input name="destino" required placeholder="Destino (apelido ou chave Pix — será mascarado)" class={inputCls} />
+          <input name="observacoes" placeholder="Observações" class={inputCls} />
+          <button class={btnCls}>Solicitar</button>
+        </form>
+      </section>
+    </div>
+
+    <div class="space-y-6">
+      <section class={cardCls}>
+        <h2 class="font-bold">Transações</h2>
+        {dados.inadimplentes.length > 0 && (
+          <p class="mt-1 text-sm font-semibold text-red-700">
+            {dados.inadimplentes.length} cobrança(s) vencida(s) em aberto.
+          </p>
+        )}
+        {dados.transacoes.map((t: any) => (
+          <article class="mt-4 border-t border-zinc-100 pt-3 text-sm">
+            <p>
+              <strong class={t.tipo === 'RECEITA' ? 'text-green-700' : 'text-red-700'}>
+                {t.tipo === 'RECEITA' ? '+' : '−'} {formatarCentavos(t.valorCentavos)}
+              </strong>
+              {' '}· {t.descricao}
+            </p>
+            <p class="text-zinc-500">
+              {t.categoria}{t.clienteNome ? ` · ${t.clienteNome}` : ''} · {t.origem}
+              {' '}· {TRANSACAO_STATUS_LABEL[t.status as keyof typeof TRANSACAO_STATUS_LABEL] ?? t.status}
+              {t.metodo ? ` · ${METODO_LABEL[t.metodo] ?? t.metodo}` : ''}
+              {' '}· venc. {fmtData(t.vencimento)}{t.pagoEm ? ` · pago ${fmtData(t.pagoEm)}` : ''}
+              {t.inadimplente && <strong class="text-red-700"> · VENCIDA</strong>}
+            </p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              {t.status === 'PENDENTE' && (
+                <>
+                  <form data-tipo="marcar_paga"><input type="hidden" name="transacaoId" value={t.id} />
+                    <button class={btn2Cls}>Marcar paga</button></form>
+                  <form data-tipo="cancelar_transacao"><input type="hidden" name="transacaoId" value={t.id} />
+                    <button class={btn2Cls}>Cancelar</button></form>
+                  <button data-excluir="transacao" data-id={t.id} class="font-semibold text-red-700">Excluir</button>
+                </>
+              )}
+              {t.status === 'PAGO' && (
+                <form data-tipo="estornar_transacao"><input type="hidden" name="transacaoId" value={t.id} />
+                  <button class={btn2Cls}>Estornar</button></form>
+              )}
+            </div>
+          </article>
+        ))}
+        {dados.transacoes.length === 0 && <p class="mt-2 text-sm text-zinc-500">Nenhuma transação ainda.</p>}
+      </section>
+
+      <section class={cardCls}>
+        <h2 class="font-bold">Contestações / chargebacks</h2>
+        <p class="mt-1 text-sm text-zinc-500">Só registro e acompanhamento de prazo/status. A disputa real fica no provedor.</p>
+        {dados.contestacoes.map((c: any) => (
+          <article class="mt-4 border-t border-zinc-100 pt-3 text-sm">
+            <p><strong>{formatarCentavos(c.valorCentavos)}</strong> · {c.motivo}</p>
+            <p class="text-zinc-500">
+              {c.clienteNome ?? 'Sem cliente'} · {CONTESTACAO_STATUS_LABEL[c.status as keyof typeof CONTESTACAO_STATUS_LABEL] ?? c.status}
+              {' '}· prazo {fmtData(c.prazo)}{c.referenciaExterna ? ` · ref. ${c.referenciaExterna}` : ''}
+            </p>
+            {(c.status === 'ABERTA' || c.status === 'EM_ANALISE') && (
+              <div class="mt-2 flex flex-wrap gap-2">
+                {c.status === 'ABERTA' && (
+                  <form data-tipo="atualizar_contestacao"><input type="hidden" name="contestacaoId" value={c.id} />
+                    <input type="hidden" name="status" value="EM_ANALISE" /><button class={btn2Cls}>Em análise</button></form>
+                )}
+                <form data-tipo="atualizar_contestacao"><input type="hidden" name="contestacaoId" value={c.id} />
+                  <input type="hidden" name="status" value="GANHA" /><button class={btn2Cls}>Ganha</button></form>
+                <form data-tipo="atualizar_contestacao"><input type="hidden" name="contestacaoId" value={c.id} />
+                  <input type="hidden" name="status" value="PERDIDA" /><button class={btn2Cls}>Perdida</button></form>
+                {c.status === 'ABERTA' && (
+                  <button data-excluir="contestacao" data-id={c.id} class="font-semibold text-red-700">Excluir</button>
+                )}
+              </div>
+            )}
+          </article>
+        ))}
+        {dados.contestacoes.length === 0 && <p class="mt-2 text-sm text-zinc-500">Nenhuma contestação registrada.</p>}
+        <form data-tipo="contestacao" class="mt-5 space-y-2 border-t border-zinc-100 pt-4">
+          <h3 class="font-bold">Registrar contestação</h3>
+          <select name="clienteId" class={inputCls}>
+            <option value="">Cliente (opcional p/ admin)</option>
+            {dados.clientes.map((c: any) => <option value={c.id}>{c.nome}</option>)}
+          </select>
+          <input name="motivo" required placeholder="Motivo (ex.: cliente alega não reconhecer a compra)" class={inputCls} />
+          <div class="grid grid-cols-2 gap-2">
+            <input name="valor" required placeholder="Valor (ex.: 149,90)" class={inputCls} />
+            <input name="prazo" type="date" class={inputCls} />
+          </div>
+          <input name="referenciaExterna" placeholder="Referência no provedor (opcional)" class={inputCls} />
+          <button class={btnCls}>Registrar</button>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <script is:inline>
+    const msg = document.getElementById('msg');
+    const mostrar = (ok, texto) => {
+      msg.textContent = texto;
+      msg.className = 'mt-2 text-sm font-semibold ' + (ok ? 'text-green-700' : 'text-red-700');
+    };
+    document.querySelectorAll('form[data-tipo]').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const dados = {};
+        new FormData(form).forEach((v, k) => { dados[k] = v === '' ? null : v; });
+        if (form.dataset.tipo === 'transacao') {
+          dados.tipo = dados.tipoTransacao;
+          delete dados.tipoTransacao;
+        }
+        const res = await fetch('/api/personal/financeiro', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tipo: form.dataset.tipo, dados }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) return mostrar(false, json.error || 'Erro ao salvar');
+        mostrar(true, 'Salvo. Atualizando...');
+        setTimeout(() => location.reload(), 600);
+      });
+    });
+    document.querySelectorAll('button[data-excluir]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Excluir este registro?')) return;
+        const res = await fetch(`/api/personal/financeiro?tipo=${btn.dataset.excluir}&registroId=${btn.dataset.id}`, { method: 'DELETE' });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) return mostrar(false, json.error || 'Erro ao excluir');
+        mostrar(true, 'Excluído. Atualizando...');
+        setTimeout(() => location.reload(), 600);
+      });
+    });
+  </script>
+</AppLayout>

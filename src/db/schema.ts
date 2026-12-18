@@ -1138,3 +1138,115 @@ export type FeedCurtida = typeof feedCurtidas.$inferSelect;
 export type FeedComentario = typeof feedComentarios.$inferSelect;
 export type TemplateMensagem = typeof templatesMensagem.$inferSelect;
 export type Notificacao = typeof notificacoes.$inferSelect;
+
+// Fase 6 — financeiro: livro de transações do tenant (receita/despesa,
+// valores SEMPRE em centavos inteiros), contas a receber/mensalidade como
+// receita pendente do mesmo livro (fonte única, sem tabela paralela),
+// solicitações de saque (só registro/aprovação interna — nenhuma
+// transferência real) e contestações/chargebacks registrados (só
+// acompanhamento — nenhuma disputa real no provedor). Mercado Pago segue
+// sem credenciais/webhook por decisão do Henrique: nada aqui chama API de
+// pagamento nem move dinheiro. Pedidos/assinaturas das fases anteriores
+// continuam fonte de verdade do checkout e entram só como leitura/vínculo.
+// Sem dado bancário completo no banco: destino de saque só mascarado.
+export const transacaoTipoEnum = pgEnum('transacao_tipo', ['RECEITA', 'DESPESA']);
+export const transacaoOrigemEnum = pgEnum('transacao_origem', [
+  'MANUAL', 'MENSALIDADE', 'PEDIDO', 'ASSINATURA',
+]);
+export const transacaoStatusEnum = pgEnum('transacao_status', [
+  'PENDENTE', 'PAGO', 'CANCELADO', 'ESTORNADO',
+]);
+export const transacaoMetodoEnum = pgEnum('transacao_metodo', [
+  'PIX', 'CARTAO', 'BOLETO', 'DINHEIRO', 'TRANSFERENCIA', 'OUTRO',
+]);
+export const saqueStatusEnum = pgEnum('saque_status', [
+  'SOLICITADA', 'APROVADA', 'RECUSADA', 'PAGA',
+]);
+export const contestacaoStatusEnum = pgEnum('contestacao_status', [
+  'ABERTA', 'EM_ANALISE', 'GANHA', 'PERDIDA',
+]);
+
+export const transacoesFinanceiras = pgTable(
+  'transacoes_financeiras',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    clienteId: uuid('cliente_id').references(() => clientes.id, { onDelete: 'set null' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    pedidoId: uuid('pedido_id').references(() => pedidos.id, { onDelete: 'set null' }),
+    assinaturaId: uuid('assinatura_id').references(() => assinaturas.id, { onDelete: 'set null' }),
+    tipo: transacaoTipoEnum('tipo').notNull(),
+    categoria: varchar('categoria', { length: 80 }).notNull(),
+    descricao: varchar('descricao', { length: 255 }).notNull(),
+    valorCentavos: integer('valor_centavos').notNull(),
+    origem: transacaoOrigemEnum('origem').notNull().default('MANUAL'),
+    status: transacaoStatusEnum('status').notNull().default('PENDENTE'),
+    metodo: transacaoMetodoEnum('metodo'),
+    vencimento: date('vencimento'),
+    pagoEm: date('pago_em'),
+    referenciaExterna: varchar('referencia_externa', { length: 128 }),
+    observacoes: text('observacoes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('transacoes_academia_referencia_key').on(t.academiaId, t.referenciaExterna),
+    index('transacoes_academia_idx').on(t.academiaId),
+    index('transacoes_cliente_idx').on(t.clienteId),
+    index('transacoes_status_idx').on(t.status),
+    index('transacoes_vencimento_idx').on(t.vencimento),
+  ],
+);
+
+export const solicitacoesSaque = pgTable(
+  'solicitacoes_saque',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    solicitanteId: uuid('solicitante_id').references(() => users.id, { onDelete: 'set null' }),
+    aprovadorId: uuid('aprovador_id').references(() => users.id, { onDelete: 'set null' }),
+    valorCentavos: integer('valor_centavos').notNull(),
+    // Só apelido/máscara (ex.: "Pix ••••9229"). Nunca chave/conta completa:
+    // a máscara é aplicada no servidor antes de gravar (financeiro.ts).
+    destinoMascarado: varchar('destino_mascarado', { length: 120 }).notNull(),
+    status: saqueStatusEnum('status').notNull().default('SOLICITADA'),
+    observacoes: text('observacoes'),
+    decididoEm: timestamp('decidido_em', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('saques_academia_idx').on(t.academiaId),
+    index('saques_status_idx').on(t.status),
+  ],
+);
+
+export const contestacoes = pgTable(
+  'contestacoes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    transacaoId: uuid('transacao_id').references(() => transacoesFinanceiras.id, { onDelete: 'set null' }),
+    pedidoId: uuid('pedido_id').references(() => pedidos.id, { onDelete: 'set null' }),
+    clienteId: uuid('cliente_id').references(() => clientes.id, { onDelete: 'set null' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    motivo: varchar('motivo', { length: 255 }).notNull(),
+    valorCentavos: integer('valor_centavos').notNull(),
+    prazo: date('prazo'),
+    status: contestacaoStatusEnum('status').notNull().default('ABERTA'),
+    referenciaExterna: varchar('referencia_externa', { length: 128 }),
+    observacoes: text('observacoes'),
+    resolvidaEm: timestamp('resolvida_em', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('contestacoes_academia_idx').on(t.academiaId),
+    index('contestacoes_status_idx').on(t.status),
+    index('contestacoes_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export type TransacaoFinanceira = typeof transacoesFinanceiras.$inferSelect;
+export type SolicitacaoSaque = typeof solicitacoesSaque.$inferSelect;
+export type Contestacao = typeof contestacoes.$inferSelect;

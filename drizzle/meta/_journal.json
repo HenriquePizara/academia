@@ -64,6 +64,13 @@
       "when": 1797598334126,
       "tag": "0008_fase5_comunicacao",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797599430569,
+      "tag": "0009_fase6_financeiro",
+      "breakpoints": true
     }
   ]
 }
