@@ -4,6 +4,7 @@ import {
   criarComunicacao, excluirComunicacao, getComunicacao, getConversa,
 } from '../../../lib/comunicacao-queries';
 import { erroResposta, semAcesso, treinadorCrm } from '../../../lib/clientes-http';
+import { temPermissao } from '../../../lib/plataforma-queries';
 
 // Fase 5 comunicação do treinador: GET agenda/chat/feed/templates/
 // notificações (ou ?clienteId= para as mensagens de uma conversa);
@@ -16,6 +17,9 @@ const naoEncontrado = () =>
 export const GET: APIRoute = async ({ cookies, url }) => {
   const user = treinadorCrm(cookies);
   if (!user) return semAcesso();
+  if (!(await temPermissao(user, 'comunicacao'))) {
+    return Response.json({ error: 'Sem permissão de comunicacao nesta academia' }, { status: 403 });
+  }
   const clienteId = url.searchParams.get('clienteId');
   if (clienteId) {
     const conversa = await getConversa(user, clienteId);
@@ -27,6 +31,9 @@ export const GET: APIRoute = async ({ cookies, url }) => {
 export const POST: APIRoute = async ({ cookies, request }) => {
   const user = treinadorCrm(cookies);
   if (!user) return semAcesso();
+  if (!(await temPermissao(user, 'comunicacao'))) {
+    return Response.json({ error: 'Sem permissão de comunicacao nesta academia' }, { status: 403 });
+  }
   const body = await request.json().catch(() => null);
   if (!body || !isComunicacaoTipo(body.tipo) || body.tipo === 'confirmar_presenca') {
     return Response.json({ error: 'Tipo de comunicação inválido' }, { status: 400 });
@@ -42,6 +49,9 @@ export const POST: APIRoute = async ({ cookies, request }) => {
 export const DELETE: APIRoute = async ({ cookies, url }) => {
   const user = treinadorCrm(cookies);
   if (!user) return semAcesso();
+  if (!(await temPermissao(user, 'comunicacao'))) {
+    return Response.json({ error: 'Sem permissão de comunicacao nesta academia' }, { status: 403 });
+  }
   const tipo = url.searchParams.get('tipo');
   const registroId = url.searchParams.get('registroId');
   if (!tipo || !registroId) {

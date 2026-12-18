@@ -1,0 +1,377 @@
+---
+import AppLayout from '../../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../../lib/auth';
+import { getPlataforma } from '../../../lib/plataforma-queries';
+import { EVENTOS_WEBHOOK, PERMISSAO_LABEL } from '../../../lib/plataforma';
+import { formatarCentavos } from '../../../lib/financeiro';
+
+const user = getAuthUser(Astro.cookies);
+if (!user) return Astro.redirect('/login', 302);
+if (user.role === 'aluno') return Astro.redirect('/app/nps', 302);
+const dados: any = await getPlataforma(user);
+const rel = dados.relatorios;
+const cfg = dados.config;
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+const cardCls = 'rounded-2xl border border-zinc-200 bg-white p-5';
+const btnCls = 'rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white';
+const btn2Cls = 'rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold text-zinc-700';
+const fmtData = (d: string | null) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
+const prioridadeCls: Record<string, string> = {
+  alta: 'bg-red-50 text-red-700 border-red-200',
+  media: 'bg-amber-50 text-amber-700 border-amber-200',
+  baixa: 'bg-zinc-50 text-zinc-600 border-zinc-200',
+};
+---
+<AppLayout ativo="personal_plataforma" title="Plataforma e IA | Academia">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">Plataforma e IA</h1>
+    <p class="mt-1 text-sm text-zinc-500">
+      Copiloto, relatórios de renovação/engajamento/churn, NPS, configurações,
+      permissões de colaboradores e integrações da sua academia.
+      O Copiloto é uma <strong>análise automática dos dados reais</strong> da academia
+      (regras sobre inadimplência, atividade, aniversários e NPS) — ainda não é um
+      modelo de linguagem: nenhuma chave externa é usada nesta etapa.
+    </p>
+    <p id="msg" class="mt-2 text-sm font-semibold"></p>
+    <pre id="segredo" class="mt-2 hidden whitespace-pre-wrap break-all rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"></pre>
+  </header>
+
+  {rel && (
+    <div class="space-y-6">
+      <section class={cardCls}>
+        <h2 class="font-bold">Copiloto — o que merece atenção agora</h2>
+        {rel.copiloto.insights.length === 0 && (
+          <p class="mt-2 text-sm text-zinc-500">Nenhum alerta no momento. Continue assim.</p>
+        )}
+        <div class="mt-3 space-y-3">
+          {rel.copiloto.insights.map((i: any) => (
+            <article class:list={['rounded-xl border p-4 text-sm', prioridadeCls[i.prioridade]]}>
+              <p class="font-bold">{i.titulo}</p>
+              <p class="mt-1">{i.detalhe}</p>
+              <a href={i.href} class="mt-2 inline-block font-semibold underline">Abrir tela</a>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <div class="grid gap-6 lg:grid-cols-2">
+        <section class={cardCls}>
+          <h2 class="font-bold">Renovação e vencimentos</h2>
+          <p class="mt-1 text-sm text-zinc-500">
+            Vencido em aberto: <strong>{formatarCentavos(rel.renovacao.totalVencidoCentavos)}</strong>
+            {' '}· alerta de {rel.renovacao.diasAlerta} dias (configurável abaixo).
+          </p>
+          {rel.renovacao.vencidas.map((t: any) => (
+            <p class="mt-2 border-t border-zinc-100 pt-2 text-sm">
+              <strong class="text-red-700">{formatarCentavos(t.valorCentavos)}</strong>
+              {' '}· {t.clienteNome ?? 'Sem cliente'} · {t.descricao}
+              {' '}· venceu {fmtData(t.vencimento)} ({t.diasAtraso} dia(s) de atraso)
+            </p>
+          ))}
+          {rel.renovacao.vencendo.map((t: any) => (
+            <p class="mt-2 border-t border-zinc-100 pt-2 text-sm">
+              <strong>{formatarCentavos(t.valorCentavos)}</strong>
+              {' '}· {t.clienteNome ?? 'Sem cliente'} · {t.descricao}
+              {' '}· vence {fmtData(t.vencimento)} (em {t.emDias} dia(s))
+            </p>
+          ))}
+          {rel.renovacao.vencidas.length === 0 && rel.renovacao.vencendo.length === 0 && (
+            <p class="mt-2 text-sm text-zinc-500">Nada vencido nem vencendo no período de alerta.</p>
+          )}
+          {rel.renovacao.assinaturas.length > 0 && (
+            <p class="mt-3 text-sm text-zinc-500">
+              Assinaturas da academia: {rel.renovacao.assinaturas.map((a: any) =>
+                `${a.status}${a.proximaCobranca ? ` (próxima ${fmtData(a.proximaCobranca)})` : ''}`).join(' · ')}
+            </p>
+          )}
+        </section>
+
+        <section class={cardCls}>
+          <h2 class="font-bold">NPS</h2>
+          <p class="mt-1 text-sm text-zinc-500">
+            {rel.nps.geral.respostas === 0
+              ? 'Nenhuma resposta ainda. Crie uma pesquisa e o aluno responde na aba NPS.'
+              : `NPS geral ${rel.nps.geral.nps} · média ${rel.nps.geral.media} · ${rel.nps.geral.respostas} resposta(s) `
+                + `(${rel.nps.geral.promotores} promotores, ${rel.nps.geral.neutros} neutros, ${rel.nps.geral.detratores} detratores).`}
+          </p>
+          {rel.nps.pesquisas.map((p: any) => (
+            <article class="mt-3 border-t border-zinc-100 pt-3 text-sm">
+              <p><strong>{p.titulo}</strong> · {p.ativa ? 'ativa' : 'encerrada'}
+                {' '}· NPS {p.resumo.nps ?? '—'} ({p.resumo.respostas} resposta(s))</p>
+              {p.comentarios.map((c: any) => (
+                <p class="mt-1 text-zinc-600">“{c.comentario}” — {c.clienteNome} (nota {c.nota})</p>
+              ))}
+              {p.ativa && (
+                <form data-tipo="encerrar_pesquisa_nps" class="mt-2">
+                  <input type="hidden" name="pesquisaId" value={p.id} />
+                  <button class={btn2Cls}>Encerrar pesquisa</button>
+                </form>
+              )}
+            </article>
+          ))}
+          <form data-tipo="criar_pesquisa_nps" class="mt-5 space-y-2 border-t border-zinc-100 pt-4">
+            <h3 class="font-bold">Nova pesquisa NPS</h3>
+            <input name="titulo" required placeholder="Título (ex.: Pesquisa de dezembro)" class={inputCls} />
+            <input name="pergunta" placeholder="Pergunta (opcional)" class={inputCls} />
+            <div class="grid grid-cols-2 gap-2">
+              <input name="inicio" type="date" class={inputCls} />
+              <input name="fim" type="date" class={inputCls} />
+            </div>
+            <button class={btnCls}>Criar pesquisa</button>
+          </form>
+        </section>
+      </div>
+
+      <section class={cardCls}>
+        <h2 class="font-bold">Engajamento e risco de churn (30 dias)</h2>
+        <p class="mt-1 text-sm text-zinc-500">
+          Score simples e explicado: inatividade, mensalidade vencida e zero
+          engajamento somam pontos. Alto {rel.churn.alto} · médio {rel.churn.medio} · baixo {rel.churn.baixo}.
+        </p>
+        <div class="mt-3 overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead><tr class="border-b border-zinc-200 text-zinc-500">
+              <th class="py-2 pr-3">Cliente</th><th class="py-2 pr-3">Treinos</th>
+              <th class="py-2 pr-3">Diário</th><th class="py-2 pr-3">Feedback</th>
+              <th class="py-2 pr-3">Presenças</th><th class="py-2 pr-3">Sem atividade</th>
+              <th class="py-2">Churn</th>
+            </tr></thead>
+            <tbody>
+              {rel.engajamento.map((e: any) => (
+                <tr class="border-b border-zinc-100">
+                  <td class="py-2 pr-3 font-semibold">{e.nome}</td>
+                  <td class="py-2 pr-3">{e.execucoes30d}</td>
+                  <td class="py-2 pr-3">{e.diario30d}</td>
+                  <td class="py-2 pr-3">{e.feedbacks30d}</td>
+                  <td class="py-2 pr-3">{e.presencas30d}</td>
+                  <td class="py-2 pr-3">{e.diasSemAtividade === null ? 'nunca' : `${e.diasSemAtividade} dia(s)`}</td>
+                  <td class:list={['py-2 font-bold', e.churn.faixa === 'alto' ? 'text-red-700' : e.churn.faixa === 'medio' ? 'text-amber-700' : 'text-zinc-600']}>
+                    {e.churn.score} ({e.churn.faixa})
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rel.engajamento.length === 0 && <p class="mt-2 text-sm text-zinc-500">Nenhum cliente no seu escopo ainda.</p>}
+        </div>
+      </section>
+    </div>
+  )}
+
+  <div class="mt-6 grid gap-6 lg:grid-cols-2">
+    <div class="space-y-6">
+      {dados.permissoes.configuracoes && (
+        <section class={cardCls}>
+          <h2 class="font-bold">Configurações da academia</h2>
+          <form data-tipo="salvar_config" class="mt-3 space-y-2">
+            <input name="nomeExibicao" value={cfg.nomeExibicao ?? ''} placeholder="Nome de exibição" class={inputCls} />
+            <input name="logoUrl" value={cfg.logoUrl ?? ''} placeholder="URL do logo (https://...)" class={inputCls} />
+            <div class="grid grid-cols-2 gap-2">
+              <input name="corPrimaria" value={cfg.corPrimaria ?? ''} placeholder="Cor #RRGGBB" class={inputCls} />
+              <input name="moeda" value={cfg.moeda} maxlength="3" placeholder="Moeda (BRL)" class={inputCls} />
+            </div>
+            <input name="fusoHorario" value={cfg.fusoHorario} placeholder="Fuso (America/Sao_Paulo)" class={inputCls} />
+            <div class="grid grid-cols-2 gap-2">
+              <label class="text-sm text-zinc-600">Alerta de vencimento (dias)
+                <input name="diasAlertaVencimento" type="number" min="0" max="90" value={cfg.diasAlertaVencimento} class={inputCls} /></label>
+              <label class="text-sm text-zinc-600">Alerta de aniversário (dias)
+                <input name="diasAlertaAniversario" type="number" min="0" max="90" value={cfg.diasAlertaAniversario} class={inputCls} /></label>
+            </div>
+            <fieldset class="rounded-xl border border-zinc-200 p-3">
+              <legend class="px-1 text-sm font-semibold">Módulos ativos</legend>
+              <div class="grid grid-cols-2 gap-2 text-sm">
+                {Object.entries(cfg.modulos).map(([m, ativo]: any) => (
+                  <label class="flex items-center gap-2">
+                    <input type="checkbox" name={`modulo_${m}`} checked={ativo} /> {m}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <button class={btnCls}>Salvar configurações</button>
+          </form>
+          <form data-tipo="salvar_modelo_config" class="mt-5 space-y-2 border-t border-zinc-100 pt-4">
+            <h3 class="font-bold">Modelos de configuração</h3>
+            <p class="text-sm text-zinc-500">Salve a configuração atual como modelo reutilizável e aplique quando quiser.</p>
+            <input name="nome" required placeholder="Nome do modelo (ex.: Padrão verão)" class={inputCls} />
+            <button class={btn2Cls}>Salvar atual como modelo</button>
+          </form>
+          {dados.modelosConfig.map((m: any) => (
+            <article class="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-3 text-sm">
+              <span><strong>{m.nome}</strong>{m.descricao ? ` · ${m.descricao}` : ''}</span>
+              <span class="flex gap-2">
+                <form data-tipo="aplicar_modelo_config">
+                  <input type="hidden" name="modeloId" value={m.id} />
+                  <button class={btn2Cls}>Aplicar</button>
+                </form>
+                <button data-excluir="modelo_config" data-id={m.id} class="font-semibold text-red-700">Excluir</button>
+              </span>
+            </article>
+          ))}
+        </section>
+      )}
+
+      {user.role === 'admin' && (
+        <section class={cardCls}>
+          <h2 class="font-bold">Colaboradores e permissões</h2>
+          <p class="mt-1 text-sm text-zinc-500">
+            Padrão: personal mantém financeiro, biblioteca, comunicação e relatórios;
+            configurações e integrações nascem só do admin. Revogar vale na hora nas
+            APIs dessas áreas. Admin tem tudo e não é revogável.
+          </p>
+          {dados.colaboradores.map((c: any) => (
+            <article class="mt-4 border-t border-zinc-100 pt-3 text-sm">
+              <p><strong>{c.nome}</strong> · {c.role} · {c.email}</p>
+              {c.role === 'personal' && (
+                <div class="mt-2 flex flex-wrap gap-2">
+                  {dados.todasPermissoes.map((p: string) => (
+                    <form data-tipo="definir_permissao">
+                      <input type="hidden" name="userId" value={c.id} />
+                      <input type="hidden" name="permissao" value={p} />
+                      <input type="hidden" name="concedido" value={c.permissoes[p] ? 'false' : 'true'} />
+                      <button class:list={['rounded-full border px-3 py-1.5 text-xs font-semibold',
+                        c.permissoes[p] ? 'border-green-300 bg-green-50 text-green-700' : 'border-zinc-300 bg-white text-zinc-500']}>
+                        {PERMISSAO_LABEL[p as keyof typeof PERMISSAO_LABEL]}: {c.permissoes[p] ? 'sim' : 'não'}
+                      </button>
+                    </form>
+                  ))}
+                </div>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
+    </div>
+
+    <div class="space-y-6">
+      {dados.permissoes.integracoes && (
+        <>
+          <section class={cardCls}>
+            <h2 class="font-bold">Chaves de API (leitura)</h2>
+            <p class="mt-1 text-sm text-zinc-500">
+              Uso: <code>GET /api/integracao/resumo</code> com
+              <code> Authorization: Bearer wb_live_...</code>. Só o hash fica no banco;
+              o valor completo aparece uma vez, na criação.
+            </p>
+            {dados.chavesApi.map((c: any) => (
+              <article class="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-3 text-sm">
+                <span><strong>{c.nome}</strong> · {c.prefixo}•••• · {c.escopo}
+                  {c.revogadaEm ? ' · revogada' : ''}</span>
+                {!c.revogadaEm && (
+                  <form data-tipo="revogar_chave_api">
+                    <input type="hidden" name="chaveId" value={c.id} />
+                    <button class="font-semibold text-red-700">Revogar</button>
+                  </form>
+                )}
+              </article>
+            ))}
+            <form data-tipo="criar_chave_api" class="mt-4 flex gap-2 border-t border-zinc-100 pt-4">
+              <input name="nome" required placeholder="Nome da chave (ex.: Planilha externa)" class={inputCls} />
+              <button class={btnCls}>Criar</button>
+            </form>
+          </section>
+
+          <section class={cardCls}>
+            <h2 class="font-bold">Webhooks de saída</h2>
+            <p class="mt-1 text-sm text-zinc-500">
+              Só https público (rede interna é recusada), corpo assinado com HMAC
+              (<code>X-Academia-Signature: sha256=...</code>). O teste envia de verdade;
+              eventos internos ficam registrados como entrega pendente (sem fila automática nesta etapa).
+            </p>
+            {dados.webhooks.map((w: any) => (
+              <article class="mt-3 border-t border-zinc-100 pt-3 text-sm">
+                <p><strong>{w.nome}</strong> · {w.ativo ? 'ativo' : 'inativo'}</p>
+                <p class="break-all text-zinc-500">{w.url}</p>
+                <p class="text-zinc-500">Eventos: {(w.eventos ?? []).join(', ')} · segredo {w.segredoMascarado}</p>
+                <div class="mt-2 flex gap-3">
+                  <form data-tipo="testar_webhook">
+                    <input type="hidden" name="webhookId" value={w.id} />
+                    <button class={btn2Cls}>Enviar teste</button>
+                  </form>
+                  <button data-excluir="webhook" data-id={w.id} class="font-semibold text-red-700">Excluir</button>
+                </div>
+              </article>
+            ))}
+            <form data-tipo="criar_webhook" class="mt-4 space-y-2 border-t border-zinc-100 pt-4">
+              <input name="nome" required placeholder="Nome (ex.: CRM externo)" class={inputCls} />
+              <input name="url" required placeholder="https://exemplo.com/webhook" class={inputCls} />
+              <fieldset class="rounded-xl border border-zinc-200 p-3">
+                <legend class="px-1 text-sm font-semibold">Eventos</legend>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                  {EVENTOS_WEBHOOK.map((e) => (
+                    <label class="flex items-center gap-2">
+                      <input type="checkbox" name={`evento_${e}`} checked={e === 'teste'} /> {e}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <button class={btnCls}>Criar webhook</button>
+            </form>
+            <h3 class="mt-5 font-bold">Entregas recentes</h3>
+            {dados.entregas.map((e: any) => (
+              <p class="mt-2 border-t border-zinc-100 pt-2 text-sm">
+                <strong>{e.evento}</strong> · {e.status}
+                {e.httpStatus ? ` · HTTP ${e.httpStatus}` : ''}
+                {e.erro ? ` · ${e.erro}` : ''} · {fmtData(e.createdAt)}
+              </p>
+            ))}
+            {dados.entregas.length === 0 && <p class="mt-2 text-sm text-zinc-500">Nenhuma entrega registrada.</p>}
+          </section>
+        </>
+      )}
+    </div>
+  </div>
+
+  <script is:inline>
+    const msg = document.getElementById('msg');
+    const segredoBox = document.getElementById('segredo');
+    const mostrar = (ok, texto) => {
+      msg.textContent = texto;
+      msg.className = 'mt-2 text-sm font-semibold ' + (ok ? 'text-green-700' : 'text-red-700');
+    };
+    document.querySelectorAll('form[data-tipo]').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const dados = {};
+        const modulos = {};
+        const eventos = [];
+        new FormData(form).forEach((v, k) => {
+          if (k.startsWith('modulo_')) modulos[k.slice(7)] = true;
+          else if (k.startsWith('evento_')) eventos.push(k.slice(7));
+          else dados[k] = v === '' ? null : v;
+        });
+        if (form.dataset.tipo === 'salvar_config') {
+          document.querySelectorAll('input[name^="modulo_"]').forEach((i) => {
+            if (!(i.name.slice(7) in modulos)) modulos[i.name.slice(7)] = false;
+          });
+          dados.modulos = modulos;
+        }
+        if (form.dataset.tipo === 'criar_webhook') dados.eventos = eventos;
+        const res = await fetch('/api/personal/plataforma', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tipo: form.dataset.tipo, dados }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) return mostrar(false, json.error || 'Erro ao salvar');
+        const segredo = json.registro && (json.registro.chave || json.registro.segredo);
+        if (segredo) {
+          segredoBox.textContent = 'Guarde agora (não aparece de novo): ' + segredo;
+          segredoBox.classList.remove('hidden');
+          mostrar(true, 'Criado. Copie o valor acima antes de atualizar a página.');
+          return;
+        }
+        mostrar(true, 'Salvo. Atualizando...');
+        setTimeout(() => location.reload(), 600);
+      });
+    });
+    document.querySelectorAll('button[data-excluir]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Excluir este registro?')) return;
+        const res = await fetch(`/api/personal/plataforma?tipo=${btn.dataset.excluir}&registroId=${btn.dataset.id}`, { method: 'DELETE' });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) return mostrar(false, json.error || 'Erro ao excluir');
+        mostrar(true, 'Excluído. Atualizando...');
+        setTimeout(() => location.reload(), 600);
+      });
+    });
+  </script>
+</AppLayout>

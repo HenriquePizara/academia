@@ -20,6 +20,8 @@ interface Props {
     | 'personal_biblioteca'
     | 'personal_comunicacao'
     | 'personal_financeiro'
+    | 'personal_plataforma'
+    | 'nps'
     | 'admin';
 }
 
@@ -37,6 +39,7 @@ const abasAluno = [
   { id: 'biblioteca', label: 'Biblioteca', href: '/app/biblioteca' },
   { id: 'comunicacao', label: 'Comunicação', href: '/app/comunicacao' },
   { id: 'financeiro', label: 'Finanças', href: '/app/financeiro' },
+  { id: 'nps', label: 'NPS', href: '/app/nps' },
 ];
 
 const abasPersonal = [
@@ -48,6 +51,7 @@ const abasPersonal = [
   { id: 'personal_biblioteca', label: 'Biblioteca', href: '/app/personal/biblioteca' },
   { id: 'personal_comunicacao', label: 'Comunicação', href: '/app/personal/comunicacao' },
   { id: 'personal_financeiro', label: 'Finanças', href: '/app/personal/financeiro' },
+  { id: 'personal_plataforma', label: 'Gestão', href: '/app/personal/plataforma' },
 ];
 
 const abasAdmin = [
@@ -71,6 +75,8 @@ const icones: Record<string, string> = {
   personal_comunicacao: 'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z',
   financeiro: 'M12 2v20M17 6.5c-.8-1.2-2.6-2-5-2-3 0-5 1.6-5 3.7 0 5.1 10 2.9 10 7.1 0 2.1-2 3.7-5 3.7-2.4 0-4.2-.8-5-2',
   personal_financeiro: 'M12 2v20M17 6.5c-.8-1.2-2.6-2-5-2-3 0-5 1.6-5 3.7 0 5.1 10 2.9 10 7.1 0 2.1-2 3.7-5 3.7-2.4 0-4.2-.8-5-2',
+  personal_plataforma: 'M12 3v3m0 12v3M5.6 5.6l2.2 2.2m8.4 8.4 2.2 2.2M3 12h3m12 0h3M5.6 18.4l2.2-2.2m8.4-8.4 2.2-2.2',
+  nps: 'M12 21s-7-4.6-9.3-9A5.4 5.4 0 0 1 12 6.5 5.4 5.4 0 0 1 21.3 12C19 16.4 12 21 12 21Z',
   biblioteca: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5v15Zm0 0A2.5 2.5 0 0 0 6.5 22H20v-5',
   personal_biblioteca: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5v15Zm0 0A2.5 2.5 0 0 0 6.5 22H20v-5',
 };
@@ -139,7 +145,7 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
 {/* Navegação inferior no celular: mesmos destinos do menu, alvos de 56px,
     seção ativa com texto em vermelho + barra superior, nunca só por cor. */}
 <nav aria-label="Seções da conta" class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 backdrop-blur-xl" style="padding-bottom: env(safe-area-inset-bottom);">
-  <div class={`mx-auto grid max-w-[1120px] ${abas.length >= 9 ? 'grid-cols-9' : abas.length >= 8 ? 'grid-cols-8' : abas.length >= 7 ? 'grid-cols-7' : abas.length === 6 ? 'grid-cols-6' : abas.length === 5 ? 'grid-cols-5' : abas.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+  <div class={`mx-auto grid max-w-[1120px] ${abas.length >= 10 ? 'grid-cols-5' : abas.length >= 9 ? 'grid-cols-9' : abas.length >= 8 ? 'grid-cols-8' : abas.length >= 7 ? 'grid-cols-7' : abas.length === 6 ? 'grid-cols-6' : abas.length === 5 ? 'grid-cols-5' : abas.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
     {abas.map((a) => (
       <a
         href={a.href}

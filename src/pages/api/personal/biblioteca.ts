@@ -5,6 +5,7 @@ import {
   getBiblioteca,
 } from '../../../lib/bibliotecas-queries';
 import { erroResposta, semAcesso, treinadorCrm } from '../../../lib/clientes-http';
+import { temPermissao } from '../../../lib/plataforma-queries';
 
 // Fase 4 biblioteca do treinador: GET devolve modelos/técnicas/cursos/
 // grupos/desafios do tenant; POST cria por `tipo`, aplica modelo
@@ -16,12 +17,18 @@ const naoEncontrado = () =>
 export const GET: APIRoute = async ({ cookies }) => {
   const user = treinadorCrm(cookies);
   if (!user) return semAcesso();
+  if (!(await temPermissao(user, 'biblioteca'))) {
+    return Response.json({ error: 'Sem permissão de biblioteca nesta academia' }, { status: 403 });
+  }
   return Response.json(await getBiblioteca(user));
 };
 
 export const POST: APIRoute = async ({ cookies, request }) => {
   const user = treinadorCrm(cookies);
   if (!user) return semAcesso();
+  if (!(await temPermissao(user, 'biblioteca'))) {
+    return Response.json({ error: 'Sem permissão de biblioteca nesta academia' }, { status: 403 });
+  }
   const body = await request.json().catch(() => null);
   const dados = body?.dados ?? body ?? {};
   try {
@@ -52,6 +59,9 @@ export const POST: APIRoute = async ({ cookies, request }) => {
 export const DELETE: APIRoute = async ({ cookies, url }) => {
   const user = treinadorCrm(cookies);
   if (!user) return semAcesso();
+  if (!(await temPermissao(user, 'biblioteca'))) {
+    return Response.json({ error: 'Sem permissão de biblioteca nesta academia' }, { status: 403 });
+  }
   const tipo = url.searchParams.get('tipo');
   const registroId = url.searchParams.get('registroId');
   if (!isBibliotecaTipo(tipo) || !registroId) {

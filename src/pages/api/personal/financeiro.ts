@@ -4,6 +4,7 @@ import {
   criarFinanceiro, excluirFinanceiro, getFinanceiro,
 } from '../../../lib/financeiro-queries';
 import { erroResposta, semAcesso, treinadorCrm } from '../../../lib/clientes-http';
+import { temPermissao } from '../../../lib/plataforma-queries';
 
 // Fase 6 financeiro do treinador: GET livro/relatórios/saques/contestações
 // (?mes=aaaa-mm; ?formato=csv exporta as transações visíveis); POST cria ou
@@ -15,6 +16,9 @@ const naoEncontrado = () =>
 export const GET: APIRoute = async ({ cookies, url }) => {
   const user = treinadorCrm(cookies);
   if (!user) return semAcesso();
+  if (!(await temPermissao(user, 'financeiro'))) {
+    return Response.json({ error: 'Sem permissão de financeiro nesta academia' }, { status: 403 });
+  }
   const dados = await getFinanceiro(user, url.searchParams.get('mes'));
   if (url.searchParams.get('formato') === 'csv') {
     return new Response(csvTransacoes(dados.transacoes as any), {
@@ -30,6 +34,9 @@ export const GET: APIRoute = async ({ cookies, url }) => {
 export const POST: APIRoute = async ({ cookies, request }) => {
   const user = treinadorCrm(cookies);
   if (!user) return semAcesso();
+  if (!(await temPermissao(user, 'financeiro'))) {
+    return Response.json({ error: 'Sem permissão de financeiro nesta academia' }, { status: 403 });
+  }
   const body = await request.json().catch(() => null);
   if (!body || !isFinanceiroTipo(body.tipo)) {
     return Response.json({ error: 'Tipo financeiro inválido' }, { status: 400 });
@@ -45,6 +52,9 @@ export const POST: APIRoute = async ({ cookies, request }) => {
 export const DELETE: APIRoute = async ({ cookies, url }) => {
   const user = treinadorCrm(cookies);
   if (!user) return semAcesso();
+  if (!(await temPermissao(user, 'financeiro'))) {
+    return Response.json({ error: 'Sem permissão de financeiro nesta academia' }, { status: 403 });
+  }
   const tipo = url.searchParams.get('tipo');
   const registroId = url.searchParams.get('registroId');
   if (!tipo || !registroId) {

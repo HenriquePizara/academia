@@ -1250,3 +1250,190 @@ export const contestacoes = pgTable(
 export type TransacaoFinanceira = typeof transacoesFinanceiras.$inferSelect;
 export type SolicitacaoSaque = typeof solicitacoesSaque.$inferSelect;
 export type Contestacao = typeof contestacoes.$inferSelect;
+
+// Fase 7 — plataforma e IA: permissões granulares por colaborador,
+// configurações do tenant (+ modelos reutilizáveis), integrações
+// (chaves de API só com hash, webhooks de saída com log de entregas),
+// pesquisas NPS e respostas. Copiloto/relatórios são leitura sobre os
+// dados das fases anteriores (sem tabela própria). Toda tabela carrega
+// academiaId; isolamento nas queries (plataforma-queries.ts).
+// Segredo de webhook: guardado para assinar HMAC, exibido uma vez na
+// criação e mascarado/nunca selecionado depois. Chave de API: só o
+// hash SHA-256 fica no banco, o valor completo aparece uma vez.
+export const usuarioPermissoes = pgTable(
+  'usuario_permissoes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    // financeiro | biblioteca | comunicacao | relatorios |
+    // configuracoes | integracoes (validado em plataforma.ts).
+    // Linha ausente = padrão do papel; concedido=false revoga.
+    permissao: varchar('permissao', { length: 32 }).notNull(),
+    concedido: boolean('concedido').notNull().default(true),
+    atualizadoPorId: uuid('atualizado_por_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('usuario_permissoes_user_permissao_key').on(t.userId, t.permissao),
+    index('usuario_permissoes_academia_idx').on(t.academiaId),
+    index('usuario_permissoes_user_idx').on(t.userId),
+  ],
+);
+
+export const academiaConfiguracoes = pgTable(
+  'academia_configuracoes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    nomeExibicao: varchar('nome_exibicao', { length: 255 }),
+    logoUrl: text('logo_url'),
+    corPrimaria: varchar('cor_primaria', { length: 7 }),
+    fusoHorario: varchar('fuso_horario', { length: 64 }).notNull().default('America/Sao_Paulo'),
+    moeda: varchar('moeda', { length: 3 }).notNull().default('BRL'),
+    diasAlertaVencimento: integer('dias_alerta_vencimento').notNull().default(7),
+    diasAlertaAniversario: integer('dias_alerta_aniversario').notNull().default(7),
+    // Toggles de módulos: { financeiro: true, biblioteca: true, ... }
+    modulos: jsonb('modulos').notNull().default({}),
+    atualizadoPorId: uuid('atualizado_por_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('academia_configuracoes_academia_key').on(t.academiaId)],
+);
+
+export const configuracaoModelos = pgTable(
+  'configuracao_modelos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    nome: varchar('nome', { length: 120 }).notNull(),
+    descricao: text('descricao'),
+    config: jsonb('config').notNull(),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('config_modelos_academia_nome_key').on(t.academiaId, t.nome),
+    index('config_modelos_academia_idx').on(t.academiaId),
+  ],
+);
+
+export const chavesApi = pgTable(
+  'chaves_api',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    nome: varchar('nome', { length: 120 }).notNull(),
+    // Prefixo visível para identificar a chave (ex.: wb_live_ab12cd34).
+    prefixo: varchar('prefixo', { length: 32 }).notNull(),
+    // Só o hash SHA-256 do valor completo; nunca o valor em si.
+    hash: varchar('hash', { length: 64 }).notNull(),
+    escopo: varchar('escopo', { length: 16 }).notNull().default('leitura'),
+    ultimoUsoEm: timestamp('ultimo_uso_em', { withTimezone: true }),
+    revogadaEm: timestamp('revogada_em', { withTimezone: true }),
+    criadaPorId: uuid('criada_por_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('chaves_api_hash_key').on(t.hash),
+    index('chaves_api_academia_idx').on(t.academiaId),
+  ],
+);
+
+export const webhooks = pgTable(
+  'webhooks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    nome: varchar('nome', { length: 120 }).notNull(),
+    url: text('url').notNull(),
+    // Lista de eventos assinados (ex.: ["nps.resposta","teste"]).
+    eventos: jsonb('eventos').notNull().default([]),
+    // Segredo HMAC: exibido uma vez na criação; depois só máscara.
+    segredo: varchar('segredo', { length: 128 }).notNull(),
+    ativo: boolean('ativo').notNull().default(true),
+    criadoPorId: uuid('criado_por_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('webhooks_academia_idx').on(t.academiaId)],
+);
+
+export const webhookEntregaStatusEnum = pgEnum('webhook_entrega_status', [
+  'PENDENTE', 'ENVIADA', 'FALHOU',
+]);
+
+export const webhookEntregas = pgTable(
+  'webhook_entregas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    webhookId: uuid('webhook_id').notNull().references(() => webhooks.id, { onDelete: 'cascade' }),
+    evento: varchar('evento', { length: 64 }).notNull(),
+    payload: jsonb('payload').notNull(),
+    status: webhookEntregaStatusEnum('status').notNull().default('PENDENTE'),
+    httpStatus: integer('http_status'),
+    erro: text('erro'),
+    tentativas: integer('tentativas').notNull().default(0),
+    enviadoEm: timestamp('enviado_em', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('webhook_entregas_academia_idx').on(t.academiaId),
+    index('webhook_entregas_webhook_idx').on(t.webhookId),
+    index('webhook_entregas_status_idx').on(t.status),
+  ],
+);
+
+export const npsPesquisas = pgTable(
+  'nps_pesquisas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    titulo: varchar('titulo', { length: 160 }).notNull(),
+    pergunta: varchar('pergunta', { length: 255 }).notNull()
+      .default('De 0 a 10, quanto você recomendaria nossa academia?'),
+    ativa: boolean('ativa').notNull().default(true),
+    inicio: date('inicio'),
+    fim: date('fim'),
+    criadaPorId: uuid('criada_por_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('nps_pesquisas_academia_idx').on(t.academiaId),
+    index('nps_pesquisas_ativa_idx').on(t.ativa),
+  ],
+);
+
+export const npsRespostas = pgTable(
+  'nps_respostas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    pesquisaId: uuid('pesquisa_id').notNull().references(() => npsPesquisas.id, { onDelete: 'cascade' }),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    nota: integer('nota').notNull(),
+    comentario: text('comentario'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('nps_respostas_pesquisa_cliente_key').on(t.pesquisaId, t.clienteId),
+    index('nps_respostas_academia_idx').on(t.academiaId),
+    index('nps_respostas_pesquisa_idx').on(t.pesquisaId),
+  ],
+);
+
+export type UsuarioPermissao = typeof usuarioPermissoes.$inferSelect;
+export type AcademiaConfiguracao = typeof academiaConfiguracoes.$inferSelect;
+export type ConfiguracaoModelo = typeof configuracaoModelos.$inferSelect;
+export type ChaveApi = typeof chavesApi.$inferSelect;
+export type Webhook = typeof webhooks.$inferSelect;
+export type WebhookEntrega = typeof webhookEntregas.$inferSelect;
+export type NpsPesquisa = typeof npsPesquisas.$inferSelect;
+export type NpsResposta = typeof npsRespostas.$inferSelect;

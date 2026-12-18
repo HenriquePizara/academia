@@ -20,7 +20,10 @@ const PUBLIC_PATHS = [
   '/api/webhooks/mercadopago',
 ];
 const PUBLIC_API_PATHS = ['/api/auth/login', '/api/auth/register'];
-const PUBLIC_PREFIXES = ['/api/auth/login', '/api/auth/register', '/loja/', '/api/loja/'];
+const PUBLIC_PREFIXES = ['/api/auth/login', '/api/auth/register', '/loja/', '/api/loja/',
+  // Fase 7 integração de leitura: sem sessão, autenticação é a chave
+  // de API do tenant (hash no banco) conferida dentro do handler.
+  '/api/integracao/'];
 
 export const onRequest = defineMiddleware(async (context, next) => {
   // Normaliza a barra final: no prerender o pathname vem como /instalar/

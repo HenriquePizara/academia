@@ -1,0 +1,94 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../lib/auth';
+import { getNpsAluno } from '../../lib/plataforma-queries';
+
+const user = getAuthUser(Astro.cookies);
+if (!user) return Astro.redirect('/login', 302);
+if (user.role !== 'aluno') return Astro.redirect('/app/personal/plataforma', 302);
+const dados: any = await getNpsAluno(user);
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+const cardCls = 'rounded-2xl border border-zinc-200 bg-white p-5';
+const btnCls = 'rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white';
+---
+<AppLayout ativo="nps" title="Pesquisa NPS | Academia">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">Sua opinião</h1>
+    <p class="mt-1 text-sm text-zinc-500">
+      Responda de 0 a 10 quanto você recomendaria nossa academia.
+      Você pode atualizar sua resposta enquanto a pesquisa estiver ativa.
+    </p>
+    <p id="msg" class="mt-2 text-sm font-semibold"></p>
+  </header>
+
+  {!dados.clienteId && (
+    <section class={cardCls}>
+      <p class="text-sm text-zinc-600">
+        Seu login ainda não está vinculado a um cadastro de cliente.
+        Fale com seu personal para vincular e liberar a pesquisa.
+      </p>
+    </section>
+  )}
+
+  <div class="space-y-6">
+    {dados.pesquisas.map((p: any) => (
+      <section class={cardCls}>
+        <h2 class="font-bold">{p.titulo}</h2>
+        <p class="mt-1 text-sm text-zinc-600">{p.pergunta}</p>
+        {p.minhaResposta && (
+          <p class="mt-2 text-sm font-semibold text-green-700">
+            Sua resposta atual: {p.minhaResposta.nota}
+            {p.minhaResposta.comentario ? ` — “${p.minhaResposta.comentario}”` : ''}
+          </p>
+        )}
+        <form data-pesquisa={p.id} class="mt-4 space-y-3">
+          <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Nota de 0 a 10">
+            {[0,1,2,3,4,5,6,7,8,9,10].map((n) => (
+              <label class="cursor-pointer">
+                <input type="radio" name="nota" value={n} class="peer sr-only"
+                  checked={p.minhaResposta?.nota === n} required />
+                <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-zinc-300 bg-white font-bold text-zinc-700 peer-checked:border-brand peer-checked:bg-brand peer-checked:text-white">
+                  {n}
+                </span>
+              </label>
+            ))}
+          </div>
+          <textarea name="comentario" rows="3" maxlength="1000"
+            placeholder="Comentário (opcional): o que podemos melhorar?"
+            class={inputCls}>{p.minhaResposta?.comentario ?? ''}</textarea>
+          <button class={btnCls}>{p.minhaResposta ? 'Atualizar resposta' : 'Enviar resposta'}</button>
+        </form>
+      </section>
+    ))}
+    {dados.clienteId && dados.pesquisas.length === 0 && (
+      <section class={cardCls}>
+        <p class="text-sm text-zinc-600">Nenhuma pesquisa ativa no momento. Obrigado!</p>
+      </section>
+    )}
+  </div>
+
+  <script is:inline>
+    const msg = document.getElementById('msg');
+    document.querySelectorAll('form[data-pesquisa]').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const dados = { pesquisaId: form.dataset.pesquisa };
+        new FormData(form).forEach((v, k) => { dados[k] = v === '' ? null : v; });
+        dados.nota = Number(dados.nota);
+        const res = await fetch('/api/aluno/plataforma', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dados }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          msg.textContent = json.error || 'Erro ao enviar';
+          msg.className = 'mt-2 text-sm font-semibold text-red-700';
+          return;
+        }
+        msg.textContent = 'Obrigado pela resposta! Atualizando...';
+        msg.className = 'mt-2 text-sm font-semibold text-green-700';
+        setTimeout(() => location.reload(), 600);
+      });
+    });
+  </script>
+</AppLayout>
