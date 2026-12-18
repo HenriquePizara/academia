@@ -1,0 +1,276 @@
+---
+import AppLayout from '../../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../../lib/auth';
+import { getComunicacao, getConversa } from '../../../lib/comunicacao-queries';
+import { NOTIFICACAO_LABEL, PRESENCA_LABEL } from '../../../lib/comunicacao';
+
+const user = getAuthUser(Astro.cookies);
+if (!user) return Astro.redirect('/login', 302);
+if (user.role === 'aluno') return Astro.redirect('/app/comunicacao', 302);
+const dados: any = await getComunicacao(user);
+const clienteChat = Astro.url.searchParams.get('cliente');
+const conversa: any = clienteChat ? await getConversa(user, clienteChat) : null;
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+const cardCls = 'rounded-2xl border border-zinc-200 bg-white p-5';
+const btnCls = 'rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white';
+const btn2Cls = 'rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold text-zinc-700';
+const fmtData = (d: string | null) => (d ? d.split('-').reverse().join('/') : '');
+---
+<AppLayout ativo="personal_comunicacao" title="Comunicação | Academia">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">Comunicação</h1>
+    <p class="mt-1 text-sm text-zinc-500">
+      Agenda, chat com alunos, feed, templates e notificações.
+      {dados.totalNaoLidas > 0 && <strong class="text-red-700"> {dados.totalNaoLidas} não lida(s).</strong>}
+    </p>
+    <p id="msg" class="mt-2 text-sm font-semibold"></p>
+  </header>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="space-y-6">
+      <section class={cardCls}>
+        <h2 class="font-bold">Notificações</h2>
+        <ul class="mt-2 space-y-2 text-sm text-zinc-600">
+          {dados.notificacoes.map((n: any) => (
+            <li class={n.lida ? '' : 'font-semibold text-zinc-900'}>
+              {NOTIFICACAO_LABEL[n.tipo] ?? n.tipo} · {n.titulo}
+              {n.texto && <span class="block font-normal text-zinc-500">{n.texto}</span>}
+            </li>
+          ))}
+          {dados.notificacoes.length === 0 && <li class="text-zinc-500">Nenhuma notificação.</li>}
+        </ul>
+        {dados.notificacoesNaoLidas > 0 && (
+          <form data-tipo="notificacao_lida" class="mt-3">
+            <button class={btn2Cls}>Marcar todas como lidas</button>
+          </form>
+        )}
+      </section>
+
+      <section class={cardCls}>
+        <h2 class="font-bold">Agenda</h2>
+        {dados.eventos.map((e: any) => (
+          <article class="mt-4 border-t border-zinc-100 pt-3">
+            <h3 class="font-bold">{e.titulo}</h3>
+            <p class="text-xs font-semibold text-zinc-500">
+              {fmtData(e.data)}{e.horaInicio ? ` · ${e.horaInicio}` : ''}{e.horaFim ? `-${e.horaFim}` : ''}{e.local ? ` · ${e.local}` : ''}
+            </p>
+            {e.descricao && <p class="mt-1 text-sm text-zinc-600">{e.descricao}</p>}
+            <ul class="mt-1 text-sm text-zinc-600">
+              {e.participantes.map((p: any) => (
+                <li>{p.clienteNome} — {PRESENCA_LABEL[p.status as keyof typeof PRESENCA_LABEL] ?? p.status}</li>
+              ))}
+              {e.participantes.length === 0 && <li class="text-zinc-500">Sem convidados.</li>}
+            </ul>
+            <button data-excluir="evento" data-id={e.id} class="mt-2 text-sm font-semibold text-red-700">Excluir evento</button>
+          </article>
+        ))}
+        {dados.eventos.length === 0 && <p class="mt-2 text-sm text-zinc-500">Nenhum compromisso ainda.</p>}
+        <form data-tipo="evento" class="mt-5 space-y-2 border-t border-zinc-100 pt-4">
+          <h3 class="font-bold">Novo compromisso</h3>
+          <input name="titulo" required placeholder="Título (ex.: Aula de spinning)" class={inputCls} />
+          <div class="grid grid-cols-3 gap-2">
+            <input name="data" type="date" required class={inputCls} />
+            <input name="horaInicio" type="time" class={inputCls} />
+            <input name="horaFim" type="time" class={inputCls} />
+          </div>
+          <input name="local" placeholder="Local" class={inputCls} />
+          <input name="descricao" placeholder="Descrição" class={inputCls} />
+          <label class="block text-sm text-zinc-600">Convidar cliente
+            <select name="clienteId" class={inputCls}>
+              <option value="">Nenhum</option>
+              {dados.clientes.map((c: any) => <option value={c.id}>{c.nome}</option>)}
+            </select>
+          </label>
+          <label class="block text-sm text-zinc-600">Ou grupo inteiro
+            <select name="grupoId" class={inputCls}>
+              <option value="">Nenhum</option>
+              {dados.grupos.map((g: any) => <option value={g.id}>{g.nome}</option>)}
+            </select>
+          </label>
+          <button class={btnCls}>Criar compromisso</button>
+        </form>
+      </section>
+
+      <section class={cardCls}>
+        <h2 class="font-bold">Templates de mensagem</h2>
+        <p class="mt-1 text-sm text-zinc-500">
+          Variáveis: {'{{nome}}'}, {'{{primeiro_nome}}'}, {'{{academia}}'}, {'{{personal}}'}.
+          O WhatsApp é manual: o botão monta o link e você clica para enviar.
+        </p>
+        {dados.templates.map((t: any) => (
+          <article class="mt-4 border-t border-zinc-100 pt-3">
+            <h3 class="font-bold">{t.nome}{t.categoria ? <span class="text-sm font-normal text-zinc-500"> · {t.categoria}</span> : ''}</h3>
+            <p class="mt-1 whitespace-pre-line text-sm text-zinc-600">{t.texto}</p>
+            <form data-tipo="render_template" class="mt-2 flex gap-2">
+              <input type="hidden" name="templateId" value={t.id} />
+              <select name="clienteId" required class={inputCls}>
+                <option value="">Escolher cliente</option>
+                {dados.clientes.map((c: any) => <option value={c.id}>{c.nome}{c.telefone ? '' : ' (sem telefone)'}</option>)}
+              </select>
+              <button class={btn2Cls}>Gerar link</button>
+            </form>
+            <button data-excluir="template" data-id={t.id} class="mt-2 text-sm font-semibold text-red-700">Excluir template</button>
+          </article>
+        ))}
+        <div id="template-resultado" class="mt-3 text-sm"></div>
+        <form data-tipo="template" class="mt-5 space-y-2 border-t border-zinc-100 pt-4">
+          <h3 class="font-bold">Novo template</h3>
+          <input name="nome" required placeholder="Nome (ex.: Boas-vindas)" class={inputCls} />
+          <input name="categoria" placeholder="Categoria (ex.: retenção)" class={inputCls} />
+          <textarea name="texto" required rows="3" placeholder={'Olá, {{primeiro_nome}}! Aqui é {{personal}}, da {{academia}}.'} class={inputCls}></textarea>
+          <button class={btnCls}>Salvar template</button>
+        </form>
+      </section>
+    </div>
+
+    <div class="space-y-6">
+      <section class={cardCls}>
+        <h2 class="font-bold">Chat com alunos</h2>
+        <ul class="mt-2 space-y-1 text-sm">
+          {dados.conversas.map((c: any) => (
+            <li>
+              <a class="font-semibold text-red-700" href={`/app/personal/comunicacao?cliente=${c.clienteId}`}>{c.clienteNome}</a>
+              {c.naoLidas > 0 && <strong class="text-red-700"> · {c.naoLidas} não lida(s)</strong>}
+              {c.ultimaMensagem && <span class="block truncate text-zinc-500">{c.ultimaMensagem}</span>}
+            </li>
+          ))}
+          {dados.conversas.length === 0 && <li class="text-zinc-500">Nenhuma conversa ainda. Escolha um cliente abaixo para começar.</li>}
+        </ul>
+        <form method="get" class="mt-3 flex gap-2">
+          <select name="cliente" required class={inputCls}>
+            <option value="">Conversar com...</option>
+            {dados.clientes.map((c: any) => <option value={c.id} selected={clienteChat === c.id}>{c.nome}</option>)}
+          </select>
+          <button class={btn2Cls}>Abrir</button>
+        </form>
+        {conversa && (
+          <div class="mt-4 border-t border-zinc-100 pt-3">
+            <h3 class="font-bold">{conversa.cliente.nome}</h3>
+            <ul class="mt-2 space-y-2 text-sm">
+              {conversa.mensagens.map((m: any) => (
+                <li class={m.autorLado === 'treinador' ? 'text-right' : ''}>
+                  <span class:list={['inline-block rounded-2xl px-3 py-2', m.autorLado === 'treinador' ? 'bg-red-50 text-zinc-900' : 'bg-zinc-100 text-zinc-900']}>{m.texto}</span>
+                </li>
+              ))}
+              {conversa.mensagens.length === 0 && <li class="text-zinc-500">Sem mensagens ainda.</li>}
+            </ul>
+            <form data-tipo="mensagem" class="mt-3 flex gap-2">
+              <input type="hidden" name="clienteId" value={conversa.cliente.id} />
+              <input name="texto" required placeholder="Escrever mensagem" class={inputCls} />
+              <button class={btnCls}>Enviar</button>
+            </form>
+            {conversa.naoLidas > 0 && (
+              <form data-tipo="marcar_lidas" class="mt-2">
+                <input type="hidden" name="clienteId" value={conversa.cliente.id} />
+                <button class={btn2Cls}>Marcar como lidas</button>
+              </form>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section class={cardCls}>
+        <h2 class="font-bold">Feed da comunidade</h2>
+        <form data-tipo="post" class="mt-3 space-y-2">
+          <textarea name="texto" required rows="2" placeholder="Postar para a academia..." class={inputCls}></textarea>
+          <input name="imagemUrl" placeholder="URL da imagem (opcional)" class={inputCls} />
+          <button class={btnCls}>Postar</button>
+        </form>
+        {dados.feed.map((p: any) => (
+          <article class="mt-4 border-t border-zinc-100 pt-3">
+            <p class="text-sm"><strong>{p.autorNome}</strong> <span class="text-zinc-500">· {p.autorRole}</span></p>
+            <p class="mt-1 whitespace-pre-line text-sm text-zinc-700">{p.texto}</p>
+            {p.imagemUrl && <img src={p.imagemUrl} alt="" class="mt-2 max-h-64 rounded-xl" />}
+            <div class="mt-2 flex gap-3 text-sm">
+              <form data-tipo="curtida"><input type="hidden" name="postId" value={p.id} />
+                <button class="font-semibold text-red-700">{p.euCurti ? 'Descurtir' : 'Curtir'} ({p.curtidas})</button></form>
+              <button data-excluir="post" data-id={p.id} class="font-semibold text-red-700">Excluir</button>
+            </div>
+            <ul class="mt-2 space-y-1 text-sm text-zinc-600">
+              {p.comentarios.map((c: any) => (
+                <li><strong class="text-zinc-900">{c.autorNome}:</strong> {c.texto}
+                  <button data-excluir="comentario" data-id={c.id} class="ml-2 font-semibold text-red-700">excluir</button></li>
+              ))}
+            </ul>
+            <form data-tipo="comentario" class="mt-2 flex gap-2">
+              <input type="hidden" name="postId" value={p.id} />
+              <input name="texto" required placeholder="Comentar" class={inputCls} />
+              <button class={btn2Cls}>Enviar</button>
+            </form>
+          </article>
+        ))}
+        {dados.feed.length === 0 && <p class="mt-2 text-sm text-zinc-500">Nenhum post ainda.</p>}
+      </section>
+    </div>
+  </div>
+
+  <script is:inline>
+    const msg = document.getElementById('msg');
+    const mostrar = (ok, texto) => {
+      msg.textContent = texto;
+      msg.className = 'mt-2 text-sm font-semibold ' + (ok ? 'text-green-700' : 'text-red-700');
+    };
+    document.querySelectorAll('form[data-tipo]').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const dados = {};
+        new FormData(form).forEach((v, k) => { dados[k] = v === '' ? null : v; });
+        if (form.dataset.tipo === 'evento') {
+          dados.clienteIds = dados.clienteId ? [dados.clienteId] : [];
+          delete dados.clienteId;
+        }
+        const res = await fetch('/api/personal/comunicacao', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tipo: form.dataset.tipo, dados }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) return mostrar(false, json.error || 'Erro ao salvar');
+        if (form.dataset.tipo === 'render_template') {
+          const r = json.registro;
+          const alvo = document.getElementById('template-resultado');
+          alvo.innerHTML = '';
+          const p = document.createElement('p');
+          p.className = 'whitespace-pre-line rounded-xl bg-zinc-50 p-3 text-zinc-700';
+          p.textContent = r.texto;
+          alvo.appendChild(p);
+          if (r.whatsappLink) {
+            const a = document.createElement('a');
+            a.href = r.whatsappLink; a.target = '_blank'; a.rel = 'noreferrer';
+            a.className = 'mt-2 inline-block rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white';
+            a.textContent = 'Abrir WhatsApp e enviar manualmente';
+            alvo.appendChild(a);
+          } else {
+            const aviso = document.createElement('p');
+            aviso.className = 'mt-2 font-semibold text-red-700';
+            aviso.textContent = 'Cliente sem telefone válido: copie o texto e envie manualmente.';
+            alvo.appendChild(aviso);
+          }
+          return mostrar(true, 'Template gerado. Nada foi enviado: o envio é manual, pelo seu clique.');
+        }
+        mostrar(true, 'Salvo. Atualizando...');
+        setTimeout(() => location.reload(), 600);
+      });
+    });
+    document.querySelectorAll('button[data-excluir]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Excluir este registro?')) return;
+        const res = await fetch(`/api/personal/comunicacao?tipo=${btn.dataset.excluir}&registroId=${btn.dataset.id}`, { method: 'DELETE' });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) return mostrar(false, json.error || 'Erro ao excluir');
+        mostrar(true, 'Excluído. Atualizando...');
+        setTimeout(() => location.reload(), 600);
+      });
+    });
+    // Polling simples: avisa se chegarem mensagens/notificações novas.
+    const totalInicial = document.title;
+    setInterval(async () => {
+      try {
+        const res = await fetch('/api/personal/comunicacao');
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json.totalNaoLidas > 0) document.title = `(${json.totalNaoLidas}) Comunicação | Academia`;
+        else document.title = totalInicial;
+      } catch {}
+    }, 20000);
+  </script>
+</AppLayout>

@@ -945,3 +945,196 @@ export type Grupo = typeof grupos.$inferSelect;
 export type GrupoMembro = typeof grupoMembros.$inferSelect;
 export type Desafio = typeof desafios.$inferSelect;
 export type DesafioParticipante = typeof desafioParticipantes.$inferSelect;
+
+// Fase 5 — comunicação: agenda de compromissos/aulas com confirmação de
+// presença, chat interno treinador↔aluno (conversa por cliente), feed da
+// comunidade do tenant (post/curtida/comentário), templates de mensagem
+// com variáveis (WhatsApp só manual via wa.me, regra do Henrique: nenhum
+// disparo automático) e notificações in-app (sem push externo nesta
+// fatia). Toda tabela carrega academiaId; isolamento nas queries
+// (comunicacao-queries.ts).
+export const presencaStatusEnum = pgEnum('presenca_status', [
+  'PENDENTE', 'CONFIRMADO', 'RECUSADO',
+]);
+export const notificacaoTipoEnum = pgEnum('notificacao_tipo', [
+  'MENSAGEM', 'AGENDA', 'FEED_POST', 'FEED_COMENTARIO', 'PRESENCA',
+]);
+
+export const agendaEventos = pgTable(
+  'agenda_eventos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    grupoId: uuid('grupo_id').references(() => grupos.id, { onDelete: 'set null' }),
+    titulo: varchar('titulo', { length: 160 }).notNull(),
+    descricao: text('descricao'),
+    data: date('data').notNull(),
+    horaInicio: varchar('hora_inicio', { length: 5 }),
+    horaFim: varchar('hora_fim', { length: 5 }),
+    local: varchar('local', { length: 160 }),
+    ativo: boolean('ativo').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('agenda_eventos_academia_idx').on(t.academiaId),
+    index('agenda_eventos_data_idx').on(t.data),
+  ],
+);
+
+export const agendaParticipantes = pgTable(
+  'agenda_participantes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    eventoId: uuid('evento_id').notNull().references(() => agendaEventos.id, { onDelete: 'cascade' }),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+    status: presencaStatusEnum('status').notNull().default('PENDENTE'),
+    respondidoEm: timestamp('respondido_em', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('agenda_part_evento_cliente_key').on(t.eventoId, t.clienteId),
+    index('agenda_part_academia_idx').on(t.academiaId),
+    index('agenda_part_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export const conversas = pgTable(
+  'conversas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+    personalId: uuid('personal_id').references(() => users.id, { onDelete: 'set null' }),
+    ultimaMensagemEm: timestamp('ultima_mensagem_em', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('conversas_cliente_key').on(t.clienteId),
+    index('conversas_academia_idx').on(t.academiaId),
+  ],
+);
+
+export const mensagens = pgTable(
+  'mensagens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    conversaId: uuid('conversa_id').notNull().references(() => conversas.id, { onDelete: 'cascade' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    // Lado de quem escreveu: 'treinador' (admin/personal) ou 'aluno'.
+    // `lida` = lida pelo outro lado; alimenta o contador de não lidas.
+    autorLado: varchar('autor_lado', { length: 16 }).notNull(),
+    texto: text('texto').notNull(),
+    lida: boolean('lida').notNull().default(false),
+    lidaEm: timestamp('lida_em', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('mensagens_academia_idx').on(t.academiaId),
+    index('mensagens_conversa_idx').on(t.conversaId),
+  ],
+);
+
+export const feedPosts = pgTable(
+  'feed_posts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    texto: text('texto').notNull(),
+    imagemUrl: text('imagem_url'),
+    fixado: boolean('fixado').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('feed_posts_academia_idx').on(t.academiaId)],
+);
+
+export const feedCurtidas = pgTable(
+  'feed_curtidas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    postId: uuid('post_id').notNull().references(() => feedPosts.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('feed_curtidas_post_user_key').on(t.postId, t.userId),
+    index('feed_curtidas_academia_idx').on(t.academiaId),
+  ],
+);
+
+export const feedComentarios = pgTable(
+  'feed_comentarios',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    postId: uuid('post_id').notNull().references(() => feedPosts.id, { onDelete: 'cascade' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    texto: text('texto').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('feed_comentarios_academia_idx').on(t.academiaId),
+    index('feed_comentarios_post_idx').on(t.postId),
+  ],
+);
+
+export const templatesMensagem = pgTable(
+  'templates_mensagem',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    nome: varchar('nome', { length: 120 }).notNull(),
+    categoria: varchar('categoria', { length: 60 }),
+    // Texto com variáveis {{nome}}, {{primeiro_nome}}, {{academia}},
+    // {{personal}}. O envio é manual: o painel monta o link wa.me e o
+    // humano clica — nada dispara sozinho.
+    texto: text('texto').notNull(),
+    ativo: boolean('ativo').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('templates_academia_nome_key').on(t.academiaId, t.nome),
+    index('templates_academia_idx').on(t.academiaId),
+  ],
+);
+
+export const notificacoes = pgTable(
+  'notificacoes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    // Destinatário (login). Só in-app nesta fatia, sem push externo.
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    tipo: notificacaoTipoEnum('tipo').notNull(),
+    titulo: varchar('titulo', { length: 160 }).notNull(),
+    texto: text('texto'),
+    link: varchar('link', { length: 255 }),
+    referenciaId: uuid('referencia_id'),
+    lida: boolean('lida').notNull().default(false),
+    lidaEm: timestamp('lida_em', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('notificacoes_academia_idx').on(t.academiaId),
+    index('notificacoes_user_idx').on(t.userId),
+  ],
+);
+
+export type AgendaEvento = typeof agendaEventos.$inferSelect;
+export type AgendaParticipante = typeof agendaParticipantes.$inferSelect;
+export type Conversa = typeof conversas.$inferSelect;
+export type Mensagem = typeof mensagens.$inferSelect;
+export type FeedPost = typeof feedPosts.$inferSelect;
+export type FeedCurtida = typeof feedCurtidas.$inferSelect;
+export type FeedComentario = typeof feedComentarios.$inferSelect;
+export type TemplateMensagem = typeof templatesMensagem.$inferSelect;
+export type Notificacao = typeof notificacoes.$inferSelect;

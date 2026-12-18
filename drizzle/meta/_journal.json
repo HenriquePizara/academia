@@ -57,6 +57,13 @@
       "when": 1797597896287,
       "tag": "0007_fase4_bibliotecas",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797598334126,
+      "tag": "0008_fase5_comunicacao",
+      "breakpoints": true
     }
   ]
 }
