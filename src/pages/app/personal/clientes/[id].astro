@@ -1,0 +1,200 @@
+---
+import AppLayout from '../../../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../../../lib/auth';
+import {
+  ENTREGAS, ENTREGA_LABEL, ETAPAS, ETAPA_LABEL, SEXOS, SEXO_LABEL, idadeEm,
+} from '../../../../lib/clientes';
+import {
+  getCliente, listarEtiquetas, listarResponsaveis,
+} from '../../../../lib/clientes-queries';
+import { buildWhatsAppLinkParaAluno, formatarTelefone } from '../../../../lib/telefone';
+
+const user = getAuthUser(Astro.cookies);
+if (!user || (user.role !== 'personal' && user.role !== 'admin')) return Astro.redirect('/app', 302);
+const cliente = await getCliente(user, Astro.params.id!);
+if (!cliente) return Astro.redirect('/app/personal/clientes', 302);
+const [etiquetas, responsaveis] = await Promise.all([
+  listarEtiquetas(user.academiaId),
+  listarResponsaveis(user.academiaId),
+]);
+const idade = idadeEm(cliente.dataNascimento, new Date().toISOString().slice(0, 10));
+const wa = buildWhatsAppLinkParaAluno(cliente.telefone, `Olá, ${cliente.nome.split(' ')[0]}! Aqui é da academia.`);
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+const entregaPorTipo = new Map(cliente.entregas.map((e) => [e.tipo, e]));
+---
+<AppLayout ativo="personal_clientes" title={`${cliente.nome} | Clientes`}>
+  <header class="mb-8">
+    <a href="/app/personal/clientes" class="text-sm font-semibold text-red-700 underline">← Voltar para clientes</a>
+    <div class="mt-3 flex items-center gap-4">
+      {cliente.fotoUrl
+        ? <img src={cliente.fotoUrl} alt={`Foto de ${cliente.nome}`} class="h-16 w-16 rounded-full object-cover" />
+        : <span class="flex h-16 w-16 items-center justify-center rounded-full bg-brand text-2xl font-black text-white">{cliente.nome.charAt(0)}</span>}
+      <div>
+        <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">{cliente.nome}</h1>
+        <p class="mt-1 text-sm text-zinc-500">
+          {ETAPA_LABEL[cliente.etapa]}
+          {cliente.email && ` · ${cliente.email}`}
+          {cliente.telefone && ` · ${formatarTelefone(cliente.telefone)}`}
+          {idade !== null && ` · ${idade} anos`}
+          {cliente.alturaCm && ` · ${cliente.alturaCm} cm`}
+        </p>
+        {wa && <a class="text-sm font-semibold text-red-700 underline" href={wa} target="_blank" rel="noopener">Chamar no WhatsApp</a>}
+      </div>
+    </div>
+  </header>
+
+  <section class="grid gap-6 lg:grid-cols-2">
+    <form id="form-cliente" class="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3">
+      <h2 class="font-bold">Cadastro completo</h2>
+      <input name="nome" required value={cliente.nome} class={inputCls} />
+      <div class="grid grid-cols-2 gap-3">
+        <input name="email" type="email" value={cliente.email ?? ''} placeholder="E-mail" class={inputCls} />
+        <input name="telefone" value={cliente.telefone ?? ''} placeholder="WhatsApp" class={inputCls} />
+        <label class="text-xs font-semibold text-zinc-600">Nascimento
+          <input name="dataNascimento" type="date" value={cliente.dataNascimento ?? ''} class={inputCls} /></label>
+        <label class="text-xs font-semibold text-zinc-600">Sexo
+          <select name="sexo" class={inputCls}>
+            {SEXOS.map((s) => <option value={s} selected={cliente.sexo === s}>{SEXO_LABEL[s]}</option>)}
+          </select></label>
+        <label class="text-xs font-semibold text-zinc-600">Altura (cm)
+          <input name="alturaCm" type="number" min="50" max="260" value={cliente.alturaCm ?? ''} class={inputCls} /></label>
+        <label class="text-xs font-semibold text-zinc-600">Personal responsável
+          <select name="personalId" class={inputCls}>
+            <option value="">Sem responsável</option>
+            {responsaveis.map((r) => <option value={r.id} selected={cliente.personalId === r.id}>{r.nome}</option>)}
+          </select></label>
+      </div>
+      <input name="fotoUrl" type="url" value={cliente.fotoUrl ?? ''} placeholder="URL da foto (opcional)" class={inputCls} />
+      <textarea name="observacoes" placeholder="Observações" class={inputCls}>{cliente.observacoes ?? ''}</textarea>
+      {etiquetas.length > 0 && (
+        <fieldset>
+          <legend class="text-xs font-semibold text-zinc-600">Etiquetas</legend>
+          <div class="mt-1 flex flex-wrap gap-2">
+            {etiquetas.map((e) => (
+              <label class="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 px-3 py-1 text-xs font-semibold">
+                <input type="checkbox" name="etiquetaIds" value={e.id} checked={cliente.etiquetaIds.includes(e.id)} /> {e.nome}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <button class="rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white">Salvar cadastro</button>
+      <p id="msg-cliente" class="text-sm"></p>
+    </form>
+
+    <div class="space-y-6">
+      <form id="form-etapa" class="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3">
+        <h2 class="font-bold">Etapa de atendimento</h2>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="text-xs font-semibold text-zinc-600">Etapa
+            <select name="etapa" class={inputCls}>
+              {ETAPAS.map((e) => <option value={e} selected={cliente.etapa === e}>{ETAPA_LABEL[e]}</option>)}
+            </select></label>
+          <label class="text-xs font-semibold text-zinc-600">Responsável da etapa
+            <select name="responsavelId" class={inputCls}>
+              <option value="">Sem responsável</option>
+              {responsaveis.map((r) => <option value={r.id} selected={cliente.etapaResponsavelId === r.id}>{r.nome}</option>)}
+            </select></label>
+          <label class="text-xs font-semibold text-zinc-600">Prazo
+            <input name="prazo" type="date" value={cliente.etapaPrazo ?? ''} class={inputCls} /></label>
+        </div>
+        <button class="rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white">Salvar etapa</button>
+        <p id="msg-etapa" class="text-sm"></p>
+      </form>
+
+      <section class="rounded-2xl border border-zinc-200 bg-white p-5">
+        <h2 class="font-bold">Entregas</h2>
+        <ul class="mt-3 space-y-2">
+          {ENTREGAS.map((tipo) => {
+            const entrega = entregaPorTipo.get(tipo);
+            return (
+              <li class="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 px-3 py-2.5 text-sm">
+                <label class="flex min-w-36 items-center gap-2 font-semibold">
+                  <input type="checkbox" data-entrega={tipo} checked={entrega?.concluida ?? false} />
+                  {ENTREGA_LABEL[tipo]}
+                </label>
+                <label class="text-xs font-semibold text-zinc-600">Prazo
+                  <input type="date" data-entrega-prazo={tipo} value={entrega?.prazo ?? ''} class="ml-1 rounded-lg border border-zinc-300 px-2 py-1 text-sm" />
+                </label>
+                <label class="text-xs font-semibold text-zinc-600">Responsável
+                  <select data-entrega-responsavel={tipo} class="ml-1 rounded-lg border border-zinc-300 px-2 py-1 text-sm">
+                    <option value="">Sem responsável</option>
+                    {responsaveis.map((r) => <option value={r.id} selected={entrega?.responsavelId === r.id}>{r.nome}</option>)}
+                  </select>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+        <p id="msg-entregas" class="mt-2 text-sm"></p>
+      </section>
+
+      <section class="rounded-2xl border border-red-200 bg-white p-5">
+        <h2 class="font-bold">Excluir cliente</h2>
+        <p class="mt-1 text-sm text-zinc-500">Remove o cadastro, as etiquetas vinculadas e as entregas. Não apaga o login do aluno.</p>
+        <button id="btn-excluir" type="button" class="mt-3 rounded-xl border border-red-300 px-5 py-2.5 text-sm font-bold text-red-700">
+          Excluir cadastro
+        </button>
+      </section>
+    </div>
+  </section>
+
+  <script is:inline define:vars={{ clienteId: cliente.id, etapaAtual: cliente.etapa, etapaResponsavelAtual: cliente.etapaResponsavelId, etapaPrazoAtual: cliente.etapaPrazo, userIdAtual: cliente.userId }}>
+    async function enviar(url, dados, metodo) {
+      const res = await fetch(url, {
+        method: metodo || 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dados),
+      });
+      return { res, json: await res.json().catch(() => ({})) };
+    }
+    document.getElementById('form-cliente').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const { res, json } = await enviar(`/api/personal/clientes/${clienteId}`, {
+        nome: f.get('nome'), email: f.get('email') || null, telefone: f.get('telefone') || null,
+        dataNascimento: f.get('dataNascimento') || null, sexo: f.get('sexo'),
+        alturaCm: f.get('alturaCm') ? Number(f.get('alturaCm')) : null,
+        etapa: etapaAtual, etapaResponsavelId: etapaResponsavelAtual, etapaPrazo: etapaPrazoAtual,
+        personalId: f.get('personalId') || null, userId: userIdAtual,
+        fotoUrl: f.get('fotoUrl') || null, observacoes: f.get('observacoes') || null,
+        etiquetaIds: f.getAll('etiquetaIds'),
+      });
+      document.getElementById('msg-cliente').textContent =
+        res.ok ? 'Cadastro salvo. Atualizando...' : (json.error || 'Erro ao salvar');
+      if (res.ok) setTimeout(() => location.reload(), 600);
+    });
+    document.getElementById('form-etapa').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const { res, json } = await enviar(`/api/personal/clientes/${clienteId}/etapa`, {
+        etapa: f.get('etapa'), responsavelId: f.get('responsavelId') || null, prazo: f.get('prazo') || null,
+      });
+      document.getElementById('msg-etapa').textContent =
+        res.ok ? 'Etapa salva. Atualizando...' : (json.error || 'Erro ao salvar etapa');
+      if (res.ok) setTimeout(() => location.reload(), 600);
+    });
+    async function salvarEntrega(tipo) {
+      const concluida = document.querySelector(`[data-entrega="${tipo}"]`).checked;
+      const prazo = document.querySelector(`[data-entrega-prazo="${tipo}"]`).value || null;
+      const responsavelId = document.querySelector(`[data-entrega-responsavel="${tipo}"]`).value || null;
+      const { res, json } = await enviar(`/api/personal/clientes/${clienteId}/entregas`, {
+        tipo, concluida, prazo, responsavelId,
+      });
+      document.getElementById('msg-entregas').textContent =
+        res.ok ? 'Entrega atualizada.' : (json.error || 'Erro ao atualizar entrega');
+    }
+    document.querySelectorAll('[data-entrega]').forEach((el) =>
+      el.addEventListener('change', () => salvarEntrega(el.dataset.entrega)));
+    document.querySelectorAll('[data-entrega-prazo]').forEach((el) =>
+      el.addEventListener('change', () => salvarEntrega(el.dataset.entregaPrazo)));
+    document.querySelectorAll('[data-entrega-responsavel]').forEach((el) =>
+      el.addEventListener('change', () => salvarEntrega(el.dataset.entregaResponsavel)));
+    document.getElementById('btn-excluir').addEventListener('click', async () => {
+      if (!confirm('Excluir este cliente definitivamente?')) return;
+      const res = await fetch(`/api/personal/clientes/${clienteId}`, { method: 'DELETE' });
+      if (res.ok) location.href = '/app/personal/clientes';
+      else alert('Erro ao excluir cliente');
+    });
+  </script>
+</AppLayout>

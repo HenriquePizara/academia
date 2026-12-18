@@ -36,6 +36,13 @@
       "when": 1797561157461,
       "tag": "0004_fase1_comercial",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797564736199,
+      "tag": "0005_fase2_clientes_crm",
+      "breakpoints": true
     }
   ]
 }

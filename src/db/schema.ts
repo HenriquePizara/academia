@@ -385,3 +385,112 @@ export type Preco = typeof precos.$inferSelect;
 export type Cupom = typeof cupons.$inferSelect;
 export type Pedido = typeof pedidos.$inferSelect;
 export type CarrinhoAbandonado = typeof carrinhosAbandonados.$inferSelect;
+
+// Fase 2 clientes CRM (plano Prime x Academia): cadastro completo do
+// cliente/aluno, etiquetas N:N, etapas de atendimento com responsável e
+// prazo, e checklist de entregas por cliente. O cliente é uma entidade
+// própria (lead/pré-cadastro pode ainda não ter login); quando vira aluno
+// com acesso, userId vincula ao usuário existente do tenant.
+export const clienteSexoEnum = pgEnum('cliente_sexo', [
+  'MASCULINO', 'FEMININO', 'OUTRO', 'NAO_INFORMADO',
+]);
+
+export const clienteEtapaEnum = pgEnum('cliente_etapa', [
+  'PRE_CADASTRO', 'AGUARDANDO', 'EM_ATENDIMENTO', 'EM_ACOMPANHAMENTO', 'INATIVO',
+]);
+
+export const entregaTipoEnum = pgEnum('entrega_tipo', [
+  'ANAMNESE', 'TREINO', 'DIETA', 'AVALIACAO', 'FEEDBACK',
+]);
+
+export const clientes = pgTable(
+  'clientes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    // Login do aluno vinculado (opcional: pré-cadastro ainda não tem acesso).
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    // Personal responsável pelo cliente.
+    personalId: uuid('personal_id').references(() => users.id, { onDelete: 'set null' }),
+    nome: varchar('nome', { length: 255 }).notNull(),
+    email: varchar('email', { length: 255 }),
+    telefone: varchar('telefone', { length: 32 }),
+    dataNascimento: date('data_nascimento'),
+    sexo: clienteSexoEnum('sexo').notNull().default('NAO_INFORMADO'),
+    alturaCm: integer('altura_cm'),
+    fotoUrl: text('foto_url'),
+    observacoes: text('observacoes'),
+    etapa: clienteEtapaEnum('etapa').notNull().default('PRE_CADASTRO'),
+    etapaResponsavelId: uuid('etapa_responsavel_id').references(() => users.id, { onDelete: 'set null' }),
+    etapaPrazo: date('etapa_prazo'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // E-mail único por academia quando informado (NULLs não colidem no PG).
+    uniqueIndex('clientes_academia_email_key').on(t.academiaId, t.email),
+    uniqueIndex('clientes_user_id_key').on(t.userId),
+    index('clientes_academia_idx').on(t.academiaId),
+    index('clientes_personal_idx').on(t.personalId),
+    index('clientes_etapa_idx').on(t.etapa),
+    index('clientes_nascimento_idx').on(t.dataNascimento),
+  ],
+);
+
+export const etiquetas = pgTable(
+  'etiquetas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    nome: varchar('nome', { length: 80 }).notNull(),
+    cor: varchar('cor', { length: 16 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('etiquetas_academia_nome_key').on(t.academiaId, t.nome),
+    index('etiquetas_academia_idx').on(t.academiaId),
+  ],
+);
+
+export const clienteEtiquetas = pgTable(
+  'cliente_etiquetas',
+  {
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+    etiquetaId: uuid('etiqueta_id').notNull().references(() => etiquetas.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('cliente_etiquetas_cliente_etiqueta_key').on(t.clienteId, t.etiquetaId),
+    index('cliente_etiquetas_academia_idx').on(t.academiaId),
+    index('cliente_etiquetas_etiqueta_idx').on(t.etiquetaId),
+  ],
+);
+
+export const clienteEntregas = pgTable(
+  'cliente_entregas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+    tipo: entregaTipoEnum('tipo').notNull(),
+    concluida: boolean('concluida').notNull().default(false),
+    concluidaEm: timestamp('concluida_em', { withTimezone: true }),
+    prazo: date('prazo'),
+    responsavelId: uuid('responsavel_id').references(() => users.id, { onDelete: 'set null' }),
+    observacoes: text('observacoes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('cliente_entregas_cliente_tipo_key').on(t.clienteId, t.tipo),
+    index('cliente_entregas_academia_idx').on(t.academiaId),
+    index('cliente_entregas_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export type Cliente = typeof clientes.$inferSelect;
+export type NewCliente = typeof clientes.$inferInsert;
+export type Etiqueta = typeof etiquetas.$inferSelect;
+export type ClienteEtiqueta = typeof clienteEtiquetas.$inferSelect;
+export type ClienteEntrega = typeof clienteEntregas.$inferSelect;
