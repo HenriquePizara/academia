@@ -4,6 +4,14 @@
 // O banco de teste precisa das migrations aplicadas + seed.
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3210';
+// Senha demo vem do ambiente (fixture descartável do seed de teste);
+// nunca literal no repo (achado alto do QA de 18/12/2026).
+const DEMO_SENHA = process.env.DEMO_PASSWORD;
+const DEMO_ADMIN_SENHA = process.env.DEMO_ADMIN_PASSWORD || DEMO_SENHA;
+if (!DEMO_SENHA) {
+  console.error('Defina DEMO_PASSWORD (mesma usada no seed do banco de teste).');
+  process.exit(2);
+}
 const SFX = Date.now().toString(36);
 const EMAIL_REGISTRO = `registro-tel-${SFX}@academia.wbmonster.com.br`;
 const EMAIL_ALUNO_TEL = `aluno-tel-${SFX}@academia.wbmonster.com.br`;
@@ -50,9 +58,9 @@ async function login(email, senha) {
   return { status: r.status, cookie: setCookie.split(';')[0], body: r.json };
 }
 
-const admin = await login('admin@academia.wbmonster.com.br', 'academia2026');
+const admin = await login('admin@academia.wbmonster.com.br', DEMO_ADMIN_SENHA);
 check('login admin 200', admin.status === 200, `status=${admin.status}`);
-const personal = await login('personal@academia.wbmonster.com.br', 'academia2026');
+const personal = await login('personal@academia.wbmonster.com.br', DEMO_SENHA);
 check('login personal 200', personal.status === 200, `status=${personal.status}`);
 
 // 1. Cadastro com telefone + consentimento -> 201

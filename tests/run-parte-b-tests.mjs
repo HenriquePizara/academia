@@ -5,6 +5,14 @@
 // O banco de teste precisa das migrations aplicadas + seed (ver relatório).
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3210';
+// Senha demo vem do ambiente (fixture descartável do seed de teste);
+// nunca literal no repo (achado alto do QA de 18/12/2026).
+const DEMO_SENHA = process.env.DEMO_PASSWORD;
+const DEMO_ADMIN_SENHA = process.env.DEMO_ADMIN_PASSWORD || DEMO_SENHA;
+if (!DEMO_SENHA) {
+  console.error('Defina DEMO_PASSWORD (mesma usada no seed do banco de teste).');
+  process.exit(2);
+}
 const OUTRO_PERSONAL_ID = process.env.OUTRO_PERSONAL_ID || '';
 // E-mails únicos por execução: o teste pode rodar 2x no mesmo banco descartável.
 const SFX = Date.now().toString(36);
@@ -53,11 +61,11 @@ async function login(email, senha) {
   return { status: r.status, cookie, body: r.json };
 }
 
-const admin = await login('admin@academia.wbmonster.com.br', 'academia2026');
+const admin = await login('admin@academia.wbmonster.com.br', DEMO_ADMIN_SENHA);
 check('login admin 200', admin.status === 200, `status=${admin.status}`);
-const personal = await login('personal@academia.wbmonster.com.br', 'academia2026');
+const personal = await login('personal@academia.wbmonster.com.br', DEMO_SENHA);
 check('login personal 200', personal.status === 200, `status=${personal.status}`);
-const aluno = await login('aluno@academia.wbmonster.com.br', 'academia2026');
+const aluno = await login('aluno@academia.wbmonster.com.br', DEMO_SENHA);
 check('login aluno 200', aluno.status === 200, `status=${aluno.status}`);
 check(
   'admin no tenant padrao',

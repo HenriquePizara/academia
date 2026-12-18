@@ -100,27 +100,42 @@ const TREINOS: TreinoSeed[] = [
 ];
 
 const ALUNO_EMAIL = process.env.SEED_ALUNO_EMAIL ?? 'aluno@academia.wbmonster.com.br';
-const ALUNO_SENHA = process.env.SEED_ALUNO_SENHA ?? 'academia2026';
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@academia.wbmonster.com.br';
-const ADMIN_SENHA = process.env.SEED_ADMIN_SENHA ?? 'academia2026';
 const PERSONAL_EMAIL = process.env.SEED_PERSONAL_EMAIL ?? 'personal@academia.wbmonster.com.br';
-const PERSONAL_SENHA = process.env.SEED_PERSONAL_SENHA ?? 'academia2026';
+
+// Senha demo NUNCA tem valor padrão no código (achado alto do QA de
+// 18/12/2026: a antiga era versionada e a conta admin demo estava ativa
+// em produção com ela). Sem variável de ambiente, o seed não cria nem
+// atualiza a senha daquele usuário: se ele já existir, mantém como está;
+// se não existir, pula com aviso.
+const ALUNO_SENHA = process.env.SEED_ALUNO_SENHA ?? process.env.DEMO_PASSWORD;
+const PERSONAL_SENHA = process.env.SEED_PERSONAL_SENHA ?? process.env.DEMO_PASSWORD;
+const ADMIN_SENHA =
+  process.env.SEED_ADMIN_SENHA ?? process.env.DEMO_ADMIN_PASSWORD ?? process.env.DEMO_PASSWORD;
 
 async function upsertUser(dados: {
   email: string;
   nome: string;
   role: 'aluno' | 'personal' | 'admin';
-  senha: string;
+  senha?: string;
   academiaId: string;
   cref?: string;
 }) {
   const email = dados.email.toLowerCase();
-  const senhaHash = await hashPassword(dados.senha);
   const [existente] = await db
     .select({ id: schema.users.id })
     .from(schema.users)
     .where(eq(schema.users.email, email))
     .limit(1);
+  if (!dados.senha) {
+    if (existente) {
+      console.warn(`[seed] sem senha no ambiente para ${email}: usuário existente mantido, senha não tocada.`);
+      return existente.id;
+    }
+    console.warn(`[seed] sem senha no ambiente para ${email}: usuário demo NÃO criado. Defina SEED_*_SENHA/DEMO_PASSWORD.`);
+    return null;
+  }
+  const senhaHash = await hashPassword(dados.senha);
   if (existente) {
     await db
       .update(schema.users)
@@ -169,61 +184,69 @@ const adminId = await upsertUser({
   academiaId,
 });
 
-await db
-  .update(schema.users)
-  .set({ personalId })
-  .where(eq(schema.users.id, alunoId));
-
-const catalogo = new Map<string, string>();
-for (const [nome, grupo, descricao] of EXERCICIOS) {
-  const [existente] = await db
-    .select({ id: schema.exercicios.id })
-    .from(schema.exercicios)
-    .where(eq(schema.exercicios.nome, nome))
-    .limit(1);
-  if (existente) {
-    catalogo.set(nome, existente.id);
-    continue;
-  }
-  const [novo] = await db
-    .insert(schema.exercicios)
-    .values({ nome, grupoMuscular: grupo, descricao, ownerId: personalId, academiaId })
-    .returning({ id: schema.exercicios.id });
-  catalogo.set(nome, novo.id);
+if (personalId && alunoId) {
+  await db
+    .update(schema.users)
+    .set({ personalId })
+    .where(eq(schema.users.id, alunoId));
 }
 
-for (const treino of TREINOS) {
-  const [existente] = await db
-    .select({ id: schema.treinos.id })
-    .from(schema.treinos)
-    .where(eq(schema.treinos.nome, treino.nome))
-    .limit(1);
-  if (existente) continue;
-
-  const [criado] = await db
-    .insert(schema.treinos)
-    .values({
-      nome: treino.nome,
-      observacoes: treino.observacoes,
-      personalId,
-      alunoId,
-      academiaId,
-    })
-    .returning({ id: schema.treinos.id });
-
-  const linhas = treino.itens
-    .map(([nome, series, reps, descanso, ordem]) => ({
-      treinoId: criado.id,
-      exercicioId: catalogo.get(nome)!,
-      series,
-      repeticoes: reps,
-      descansoSegundos: descanso,
-      ordem,
-    }))
-    .filter((l) => Boolean(l.exercicioId));
-  if (linhas.length > 0) {
-    await db.insert(schema.treinoExercicios).values(linhas);
+const catalogo = new Map<string, string>();
+if (!personalId) {
+  console.warn('[seed] sem personal: catálogo de exercícios e treinos demo pulados.');
+} else {
+  for (const [nome, grupo, descricao] of EXERCICIOS) {
+    const [existente] = await db
+      .select({ id: schema.exercicios.id })
+      .from(schema.exercicios)
+      .where(eq(schema.exercicios.nome, nome))
+      .limit(1);
+    if (existente) {
+      catalogo.set(nome, existente.id);
+      continue;
+    }
+    const [novo] = await db
+      .insert(schema.exercicios)
+      .values({ nome, grupoMuscular: grupo, descricao, ownerId: personalId, academiaId })
+      .returning({ id: schema.exercicios.id });
+    catalogo.set(nome, novo.id);
   }
+
+  for (const treino of TREINOS) {
+    if (!alunoId) break;
+    const [existente] = await db
+      .select({ id: schema.treinos.id })
+      .from(schema.treinos)
+      .where(eq(schema.treinos.nome, treino.nome))
+      .limit(1);
+    if (existente) continue;
+
+    const [criado] = await db
+      .insert(schema.treinos)
+      .values({
+        nome: treino.nome,
+        observacoes: treino.observacoes,
+        personalId,
+        alunoId,
+        academiaId,
+      })
+      .returning({ id: schema.treinos.id });
+
+    const linhas = treino.itens
+      .map(([nome, series, reps, descanso, ordem]) => ({
+        treinoId: criado.id,
+        exercicioId: catalogo.get(nome)!,
+        series,
+        repeticoes: reps,
+        descansoSegundos: descanso,
+        ordem,
+      }))
+      .filter((l) => Boolean(l.exercicioId));
+    if (linhas.length > 0) {
+      await db.insert(schema.treinoExercicios).values(linhas);
+    }
+  }
+
 }
 
 const exercicios = await db.select({ id: schema.exercicios.id }).from(schema.exercicios);
@@ -231,12 +254,10 @@ const treinos = await db.select({ id: schema.treinos.id }).from(schema.treinos);
 const itens = await db.select({ id: schema.treinoExercicios.id }).from(schema.treinoExercicios);
 
 console.log('Seed concluido:', {
-  usuarios: 3,
+  usuariosDemo: [personalId, alunoId, adminId].filter(Boolean).length,
   exercicios: exercicios.length,
   treinos: treinos.length,
   itensTreino: itens.length,
 });
-console.log('Aluno:', ALUNO_EMAIL, '/', ALUNO_SENHA);
-console.log('Personal:', PERSONAL_EMAIL, '/', PERSONAL_SENHA);
-console.log('Admin:', ADMIN_EMAIL, '/', ADMIN_SENHA);
+console.log('[seed] usuários demo:', { aluno: ALUNO_EMAIL, personal: PERSONAL_EMAIL, admin: ADMIN_EMAIL });
 process.exit(0);

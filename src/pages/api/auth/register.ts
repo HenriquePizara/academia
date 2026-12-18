@@ -5,6 +5,9 @@ import { db, schema } from '../../../db/client';
 import { hashPassword, signToken, setAuthCookie } from '../../../lib/auth';
 import { normalizarTelefone, telefoneValido } from '../../../lib/telefone';
 import { ensureAcademiaPadrao } from '../../../lib/tenant';
+import {
+  RATE_LIMITS, chaveRegistro, normalizarIp, rateLimiter, respostaRateLimit,
+} from '../../../lib/rate-limit';
 
 const RegisterSchema = z.object({
   nome: z.string().min(2, 'Nome deve ter pelo menos 2 caracteres').max(255),
@@ -16,7 +19,16 @@ const RegisterSchema = z.object({
   consentimentoTelefone: z.boolean().optional().default(false),
 });
 
-export const POST: APIRoute = async ({ request, cookies }) => {
+export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
+  // Rate limit (QA 18/12): conta toda tentativa, válida ou não, antes de
+  // qualquer escrita no banco.
+  const limite = rateLimiter.consume(
+    chaveRegistro(normalizarIp(clientAddress)),
+    RATE_LIMITS.registro.limit,
+    RATE_LIMITS.registro.windowMs,
+  );
+  if (!limite.allowed) return respostaRateLimit(limite.retryAfterSeconds);
+
   let body: unknown;
   try {
     body = await request.json();

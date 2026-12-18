@@ -2,6 +2,9 @@ import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { criarPedidoCheckout, getAcademiaPorSlug } from '../../../lib/comercial-queries';
 import { createPixCharge, createPreapproval, getMpAppUrl, isMercadoPagoConfigured } from '../../../lib/mercadopago';
+import {
+  RATE_LIMITS, chaveCheckout, normalizarIp, rateLimiter, respostaRateLimit,
+} from '../../../lib/rate-limit';
 
 const Schema = z.object({
   slug: z.string().min(1).max(100),
@@ -17,7 +20,16 @@ const Schema = z.object({
 // Checkout público da loja: cria carrinho + pedido e cobra no Mercado
 // Pago (Pix com QR ou cartão recorrente via preapproval). Sem
 // MP_ACCESS_TOKEN, pedido/carrinho ficam registrados e responde 503.
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, clientAddress }) => {
+  // Rate limit (QA 18/12): checkout público cria pedido/carrinho, então
+  // limita por IP antes de qualquer escrita ou chamada ao provedor.
+  const limite = rateLimiter.consume(
+    chaveCheckout(normalizarIp(clientAddress)),
+    RATE_LIMITS.checkout.limit,
+    RATE_LIMITS.checkout.windowMs,
+  );
+  if (!limite.allowed) return respostaRateLimit(limite.retryAfterSeconds);
+
   const parsed = Schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: parsed.error.errors[0]?.message ?? 'Dados inválidos' }, { status: 400 });
   const academia = await getAcademiaPorSlug(parsed.data.slug);

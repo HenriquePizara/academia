@@ -1,11 +1,13 @@
 import { useState } from 'react';
 
+// Sem acesso demo de 1 clique: senha nenhuma mora no front-end (achado
+// alto do QA de 18/12/2026). Contas demo entram digitando a credencial
+// recebida fora do app, como qualquer usuário.
 export default function LoginForm() {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [loadingDemo, setLoadingDemo] = useState<'aluno' | 'personal' | 'admin' | null>(null);
 
   const executarLogin = async (eEmail: string, eSenha: string, redirectUrl = '/app') => {
     setLoading(true);
@@ -23,7 +25,6 @@ export default function LoginForm() {
     } catch (err: any) {
       setError(err.message || 'Erro ao entrar');
       setLoading(false);
-      setLoadingDemo(null);
     }
   };
 
@@ -32,21 +33,6 @@ export default function LoginForm() {
     await executarLogin(email, senha, '/app');
   };
 
-  const handleDemo = async (tipo: 'aluno' | 'personal' | 'admin') => {
-    setLoadingDemo(tipo);
-    const eEmail =
-      tipo === 'personal'
-        ? 'personal@academia.wbmonster.com.br'
-        : tipo === 'admin'
-          ? 'admin@academia.wbmonster.com.br'
-          : 'aluno@academia.wbmonster.com.br';
-    const eSenha = 'academia2026';
-    setEmail(eEmail);
-    setSenha(eSenha);
-    const redirectUrl =
-      tipo === 'personal' ? '/app/personal' : tipo === 'admin' ? '/app/admin' : '/app';
-    await executarLogin(eEmail, eSenha, redirectUrl);
-  };
 
   return (
     <div className="space-y-6">
@@ -93,79 +79,9 @@ export default function LoginForm() {
           disabled={loading}
           className="w-full h-[52px] rounded-xl bg-brand text-white font-bold text-sm hover:bg-brand-hover transition focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]"
         >
-          {loading && !loadingDemo ? 'Entrando...' : 'Entrar'}
+          {loading ? 'Entrando...' : 'Entrar'}
         </button>
 
-        {/* Bloco de Acesso Demonstração (1 Clique) */}
-        <div className="pt-4 mt-2 border-t border-white/10 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
-              Acesso demonstração · 1 clique
-            </span>
-            <span className="text-[10px] px-2 py-0.5 rounded font-bold bg-brand/20 text-zinc-300 border border-brand/30">
-              Ambiente de Teste
-            </span>
-          </div>
-          <p className="text-xs text-zinc-400 leading-relaxed">
-            Contas de demonstração, com dados de teste. Selecione um perfil para entrar sem preencher credenciais:
-          </p>
-
-          <div className="grid gap-2.5 sm:grid-cols-3">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleDemo('aluno')}
-              className="flex flex-col items-start p-3 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-red-500/40 transition text-left group disabled:opacity-50 active:scale-[0.98]"
-            >
-              <div className="flex items-center justify-between w-full mb-1">
-                <span className="text-xs font-bold text-white group-hover:text-red-400 flex items-center gap-1.5">
-                  Aluno demo
-                </span>
-                {loadingDemo === 'aluno' && (
-                  <span className="text-[10px] text-red-400 font-semibold animate-pulse">Entrando...</span>
-                )}
-              </div>
-              <span className="text-[11px] font-medium text-zinc-300">Ana Paula Souza</span>
-              <span className="text-[10px] text-zinc-500 mt-0.5">4 rotinas, 23 sessões, gráficos de evolução</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleDemo('personal')}
-              className="flex flex-col items-start p-3 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-brand/40 transition text-left group disabled:opacity-50 active:scale-[0.98]"
-            >
-              <div className="flex items-center justify-between w-full mb-1">
-                <span className="text-xs font-bold text-white group-hover:text-zinc-300 flex items-center gap-1.5">
-                  Personal demo
-                </span>
-                {loadingDemo === 'personal' && (
-                  <span className="text-[10px] text-zinc-300 font-semibold animate-pulse">Entrando...</span>
-                )}
-              </div>
-              <span className="text-[11px] font-medium text-zinc-300">Prof. Carlos Ribeiro</span>
-              <span className="text-[10px] text-zinc-500 mt-0.5">CREF, gestão de alunos e construtor</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleDemo('admin')}
-              className="flex flex-col items-start p-3 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-brand/40 transition text-left group disabled:opacity-50 active:scale-[0.98]"
-            >
-              <div className="flex items-center justify-between w-full mb-1">
-                <span className="text-xs font-bold text-white group-hover:text-red-400 flex items-center gap-1.5">
-                  Admin demo
-                </span>
-                {loadingDemo === 'admin' && (
-                  <span className="text-[10px] text-emerald-400 font-semibold animate-pulse">Entrando...</span>
-                )}
-              </div>
-              <span className="text-[11px] font-medium text-zinc-300">Admin Academia</span>
-              <span className="text-[10px] text-zinc-500 mt-0.5">Usuários da academia, só leitura</span>
-            </button>
-          </div>
-        </div>
 
         <p className="text-center text-sm text-zinc-500 pt-2">
           Não tem conta?{' '}
