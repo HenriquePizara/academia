@@ -494,3 +494,217 @@ export type NewCliente = typeof clientes.$inferInsert;
 export type Etiqueta = typeof etiquetas.$inferSelect;
 export type ClienteEtiqueta = typeof clienteEtiquetas.$inferSelect;
 export type ClienteEntrega = typeof clienteEntregas.$inferSelect;
+
+// Fase 3 — prescrição ligada ao cliente do CRM: dieta (alimentos do tenant,
+// planos alimentares, refeições e itens), cardio, avaliações físicas,
+// fotos/exames por URL (upload real fica para fase posterior), feedbacks,
+// diário do aluno e notas do treinador. Toda tabela carrega academiaId e
+// clienteId; o isolamento é garantido nas queries (prescricao-queries.ts).
+export const arquivoTipoEnum = pgEnum('arquivo_tipo', ['FOTO', 'EXAME']);
+
+const baseCliente = {
+  academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+  clienteId: uuid('cliente_id').notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+  autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+};
+
+export const alimentos = pgTable(
+  'alimentos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    nome: varchar('nome', { length: 160 }).notNull(),
+    // Porção de referência dos macros, ex.: "100 g", "1 unidade (50 g)".
+    porcao: varchar('porcao', { length: 80 }).notNull().default('100 g'),
+    kcal: numeric('kcal', { precision: 8, scale: 1 }).notNull().default('0'),
+    proteinaG: numeric('proteina_g', { precision: 7, scale: 1 }).notNull().default('0'),
+    carboG: numeric('carbo_g', { precision: 7, scale: 1 }).notNull().default('0'),
+    gorduraG: numeric('gordura_g', { precision: 7, scale: 1 }).notNull().default('0'),
+    ativo: boolean('ativo').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('alimentos_academia_nome_key').on(t.academiaId, t.nome),
+    index('alimentos_academia_idx').on(t.academiaId),
+  ],
+);
+
+export const planosAlimentares = pgTable(
+  'planos_alimentares',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...baseCliente,
+    titulo: varchar('titulo', { length: 160 }).notNull(),
+    objetivo: varchar('objetivo', { length: 160 }),
+    kcalMeta: integer('kcal_meta'),
+    inicio: date('inicio'),
+    fim: date('fim'),
+    ativo: boolean('ativo').notNull().default(true),
+    observacoes: text('observacoes'),
+  },
+  (t) => [
+    index('planos_alimentares_academia_idx').on(t.academiaId),
+    index('planos_alimentares_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export const refeicoes = pgTable(
+  'refeicoes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    planoId: uuid('plano_id').notNull().references(() => planosAlimentares.id, { onDelete: 'cascade' }),
+    nome: varchar('nome', { length: 120 }).notNull(),
+    horario: varchar('horario', { length: 5 }),
+    ordem: integer('ordem').notNull().default(0),
+    observacoes: text('observacoes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('refeicoes_academia_idx').on(t.academiaId),
+    index('refeicoes_plano_idx').on(t.planoId),
+  ],
+);
+
+export const refeicaoAlimentos = pgTable(
+  'refeicao_alimentos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    refeicaoId: uuid('refeicao_id').notNull().references(() => refeicoes.id, { onDelete: 'cascade' }),
+    alimentoId: uuid('alimento_id').notNull().references(() => alimentos.id, { onDelete: 'restrict' }),
+    // Quantidade em múltiplos da porção de referência (1 = uma porção).
+    quantidade: numeric('quantidade', { precision: 6, scale: 2 }).notNull().default('1'),
+    observacoes: text('observacoes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('refeicao_alimentos_academia_idx').on(t.academiaId),
+    index('refeicao_alimentos_refeicao_idx').on(t.refeicaoId),
+  ],
+);
+
+export const planosCardio = pgTable(
+  'planos_cardio',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...baseCliente,
+    titulo: varchar('titulo', { length: 160 }).notNull(),
+    modalidade: varchar('modalidade', { length: 80 }).notNull(),
+    frequenciaSemana: integer('frequencia_semana'),
+    duracaoMin: integer('duracao_min'),
+    intensidade: varchar('intensidade', { length: 80 }),
+    inicio: date('inicio'),
+    fim: date('fim'),
+    ativo: boolean('ativo').notNull().default(true),
+    observacoes: text('observacoes'),
+  },
+  (t) => [
+    index('planos_cardio_academia_idx').on(t.academiaId),
+    index('planos_cardio_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export const avaliacoesFisicas = pgTable(
+  'avaliacoes_fisicas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...baseCliente,
+    data: date('data').notNull(),
+    pesoKg: numeric('peso_kg', { precision: 6, scale: 2 }),
+    alturaCm: integer('altura_cm'),
+    gorduraPct: numeric('gordura_pct', { precision: 5, scale: 2 }),
+    massaMuscularKg: numeric('massa_muscular_kg', { precision: 6, scale: 2 }),
+    cinturaCm: numeric('cintura_cm', { precision: 6, scale: 1 }),
+    quadrilCm: numeric('quadril_cm', { precision: 6, scale: 1 }),
+    peitoCm: numeric('peito_cm', { precision: 6, scale: 1 }),
+    bracoCm: numeric('braco_cm', { precision: 6, scale: 1 }),
+    coxaCm: numeric('coxa_cm', { precision: 6, scale: 1 }),
+    observacoes: text('observacoes'),
+  },
+  (t) => [
+    index('avaliacoes_academia_idx').on(t.academiaId),
+    index('avaliacoes_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export const clienteArquivos = pgTable(
+  'cliente_arquivos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...baseCliente,
+    tipo: arquivoTipoEnum('tipo').notNull(),
+    titulo: varchar('titulo', { length: 160 }).notNull(),
+    // Foto/exame por URL nesta fase; upload com storage é fase posterior.
+    url: text('url').notNull(),
+    data: date('data'),
+    observacoes: text('observacoes'),
+  },
+  (t) => [
+    index('cliente_arquivos_academia_idx').on(t.academiaId),
+    index('cliente_arquivos_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export const feedbacks = pgTable(
+  'feedbacks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...baseCliente,
+    // Quem escreveu: 'treinador' (personal/admin) ou 'aluno'.
+    autorTipo: varchar('autor_tipo', { length: 16 }).notNull().default('treinador'),
+    nota: integer('nota'),
+    texto: text('texto').notNull(),
+  },
+  (t) => [
+    index('feedbacks_academia_idx').on(t.academiaId),
+    index('feedbacks_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export const diarioRegistros = pgTable(
+  'diario_registros',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...baseCliente,
+    data: date('data').notNull(),
+    humor: integer('humor'),
+    sonoHoras: numeric('sono_horas', { precision: 4, scale: 1 }),
+    aguaMl: integer('agua_ml'),
+    texto: text('texto'),
+  },
+  (t) => [
+    uniqueIndex('diario_cliente_data_key').on(t.clienteId, t.data),
+    index('diario_academia_idx').on(t.academiaId),
+    index('diario_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export const notasCliente = pgTable(
+  'notas_cliente',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...baseCliente,
+    titulo: varchar('titulo', { length: 160 }),
+    texto: text('texto').notNull(),
+    fixada: boolean('fixada').notNull().default(false),
+  },
+  (t) => [
+    index('notas_academia_idx').on(t.academiaId),
+    index('notas_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export type Alimento = typeof alimentos.$inferSelect;
+export type PlanoAlimentar = typeof planosAlimentares.$inferSelect;
+export type Refeicao = typeof refeicoes.$inferSelect;
+export type RefeicaoAlimento = typeof refeicaoAlimentos.$inferSelect;
+export type PlanoCardio = typeof planosCardio.$inferSelect;
+export type AvaliacaoFisica = typeof avaliacoesFisicas.$inferSelect;
+export type ClienteArquivo = typeof clienteArquivos.$inferSelect;
+export type Feedback = typeof feedbacks.$inferSelect;
+export type DiarioRegistro = typeof diarioRegistros.$inferSelect;
+export type NotaCliente = typeof notasCliente.$inferSelect;

@@ -38,7 +38,10 @@ const entregaPorTipo = new Map(cliente.entregas.map((e) => [e.tipo, e]));
           {idade !== null && ` · ${idade} anos`}
           {cliente.alturaCm && ` · ${cliente.alturaCm} cm`}
         </p>
-        {wa && <a class="text-sm font-semibold text-red-700 underline" href={wa} target="_blank" rel="noopener">Chamar no WhatsApp</a>}
+        <p class="mt-1 flex flex-wrap gap-4">
+          <a class="text-sm font-bold text-red-700 underline" href={`/app/personal/clientes/${cliente.id}/prescricao`}>Prescrição: dieta, cardio e avaliações →</a>
+          {wa && <a class="text-sm font-semibold text-red-700 underline" href={wa} target="_blank" rel="noopener">Chamar no WhatsApp</a>}
+        </p>
       </div>
     </div>
   </header>

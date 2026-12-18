@@ -1,0 +1,310 @@
+---
+import AppLayout from '../../../../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../../../../lib/auth';
+import { ARQUIVO_LABEL, variacao } from '../../../../../lib/prescricao';
+import { getPrescricao } from '../../../../../lib/prescricao-queries';
+
+const user = getAuthUser(Astro.cookies);
+if (!user || (user.role !== 'personal' && user.role !== 'admin')) return Astro.redirect('/app', 302);
+const dados = await getPrescricao(user, Astro.params.id!);
+if (!dados) return Astro.redirect('/app/personal/clientes', 302);
+const { cliente, alimentos, planosAlimentares, planosCardio, avaliacoes, arquivos, feedbacks, diario, notas } = dados;
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+const cardCls = 'rounded-2xl border border-zinc-200 bg-white p-5';
+const btnCls = 'rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white';
+const delCls = 'text-xs font-semibold text-red-700 underline';
+const fmtData = (d: string | null) => (d ? d.split('-').reverse().join('/') : '');
+const ultima = avaliacoes[0];
+const anterior = avaliacoes[1];
+const varPeso = ultima && anterior ? variacao(ultima.pesoKg, anterior.pesoKg) : null;
+const todasRefeicoes = planosAlimentares.flatMap((p) =>
+  p.refeicoes.map((r) => ({ ...r, planoTitulo: p.titulo })));
+---
+<AppLayout ativo="personal_clientes" title={`Prescrição · ${cliente.nome}`}>
+  <header class="mb-8">
+    <a href={`/app/personal/clientes/${cliente.id}`} class="text-sm font-semibold text-red-700 underline">← Voltar para o cliente</a>
+    <h1 class="mt-3 text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">Prescrição · {cliente.nome}</h1>
+    <p class="mt-1 text-sm text-zinc-500">Dieta, cardio, avaliações, fotos, exames, feedbacks, diário e notas. Fotos e exames entram por URL nesta fase.</p>
+    <p id="msg" class="mt-2 text-sm font-semibold"></p>
+  </header>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <section class={cardCls}>
+      <h2 class="font-bold">Planos alimentares</h2>
+      {planosAlimentares.length === 0 && <p class="mt-2 text-sm text-zinc-500">Nenhum plano ainda.</p>}
+      {planosAlimentares.map((plano) => (
+        <article class="mt-4 rounded-xl border border-zinc-200 p-4">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 class="font-bold">{plano.titulo} {plano.ativo ? '' : '(inativo)'}</h3>
+            <span class="text-xs font-semibold text-zinc-500">
+              {plano.macros.kcal} kcal · P {plano.macros.proteinaG}g · C {plano.macros.carboG}g · G {plano.macros.gorduraG}g
+              {plano.kcalMeta ? ` · meta ${plano.kcalMeta} kcal` : ''}
+            </span>
+          </div>
+          {plano.objetivo && <p class="text-sm text-zinc-500">Objetivo: {plano.objetivo}</p>}
+          {plano.refeicoes.map((r) => (
+            <div class="mt-3">
+              <p class="text-sm font-semibold">{r.horario ? `${r.horario} · ` : ''}{r.nome}
+                <span class="font-normal text-zinc-500"> — {r.macros.kcal} kcal</span>
+                <button type="button" class={delCls} data-excluir="refeicao" data-id={r.id}>excluir refeição</button>
+              </p>
+              <ul class="mt-1 space-y-1 text-sm text-zinc-600">
+                {r.itens.map((i) => (
+                  <li>{i.quantidade}× {i.alimentoNome} ({i.porcao}) — {i.macros?.kcal ?? 0} kcal
+                    <button type="button" class={delCls} data-excluir="refeicao_alimento" data-id={i.id}>remover</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <button type="button" class={`${delCls} mt-3`} data-excluir="plano_alimentar" data-id={plano.id}>Excluir plano</button>
+        </article>
+      ))}
+      <form data-tipo="plano_alimentar" class="mt-4 space-y-3 border-t border-zinc-100 pt-4">
+        <h3 class="text-sm font-bold">Novo plano alimentar</h3>
+        <input name="titulo" required placeholder="Título (ex.: Dieta de definição)" class={inputCls} />
+        <div class="grid grid-cols-2 gap-3">
+          <input name="objetivo" placeholder="Objetivo" class={inputCls} />
+          <input name="kcalMeta" type="number" min="500" max="10000" placeholder="Meta kcal/dia" class={inputCls} />
+          <label class="text-xs font-semibold text-zinc-600">Início<input name="inicio" type="date" class={inputCls} /></label>
+          <label class="text-xs font-semibold text-zinc-600">Fim<input name="fim" type="date" class={inputCls} /></label>
+        </div>
+        <textarea name="observacoes" placeholder="Observações" class={inputCls}></textarea>
+        <button class={btnCls}>Criar plano</button>
+      </form>
+      {planosAlimentares.length > 0 && (
+        <form data-tipo="refeicao" class="mt-4 space-y-3 border-t border-zinc-100 pt-4">
+          <h3 class="text-sm font-bold">Nova refeição</h3>
+          <select name="planoId" required class={inputCls}>
+            {planosAlimentares.map((p) => <option value={p.id}>{p.titulo}</option>)}
+          </select>
+          <div class="grid grid-cols-3 gap-3">
+            <input name="nome" required placeholder="Nome (ex.: Café da manhã)" class={`${inputCls} col-span-2`} />
+            <input name="horario" type="time" class={inputCls} />
+          </div>
+          <button class={btnCls}>Adicionar refeição</button>
+        </form>
+      )}
+      {todasRefeicoes.length > 0 && alimentos.length > 0 && (
+        <form data-tipo="refeicao_alimento" class="mt-4 space-y-3 border-t border-zinc-100 pt-4">
+          <h3 class="text-sm font-bold">Adicionar alimento à refeição</h3>
+          <select name="refeicaoId" required class={inputCls}>
+            {todasRefeicoes.map((r) => <option value={r.id}>{r.planoTitulo} · {r.nome}</option>)}
+          </select>
+          <div class="grid grid-cols-3 gap-3">
+            <select name="alimentoId" required class={`${inputCls} col-span-2`}>
+              {alimentos.map((a) => <option value={a.id}>{a.nome} ({a.porcao})</option>)}
+            </select>
+            <input name="quantidade" type="number" step="0.25" min="0.05" value="1" aria-label="Quantidade de porções" class={inputCls} />
+          </div>
+          <button class={btnCls}>Adicionar item</button>
+        </form>
+      )}
+    </section>
+
+    <div class="space-y-6">
+      <section class={cardCls}>
+        <h2 class="font-bold">Alimentos da academia</h2>
+        <ul class="mt-2 space-y-1 text-sm text-zinc-600">
+          {alimentos.map((a) => (
+            <li>{a.nome} ({a.porcao}) — {a.kcal} kcal · P {a.proteinaG}g · C {a.carboG}g · G {a.gorduraG}g
+              <button type="button" class={delCls} data-excluir="alimento" data-id={a.id}>excluir</button>
+            </li>
+          ))}
+          {alimentos.length === 0 && <li class="text-zinc-500">Nenhum alimento cadastrado.</li>}
+        </ul>
+        <form data-tipo="alimento" class="mt-4 space-y-3 border-t border-zinc-100 pt-4">
+          <div class="grid grid-cols-2 gap-3">
+            <input name="nome" required placeholder="Alimento" class={inputCls} />
+            <input name="porcao" placeholder="Porção (ex.: 100 g)" class={inputCls} />
+            <input name="kcal" type="number" step="0.1" min="0" placeholder="Kcal" class={inputCls} />
+            <input name="proteinaG" type="number" step="0.1" min="0" placeholder="Proteína (g)" class={inputCls} />
+            <input name="carboG" type="number" step="0.1" min="0" placeholder="Carbo (g)" class={inputCls} />
+            <input name="gorduraG" type="number" step="0.1" min="0" placeholder="Gordura (g)" class={inputCls} />
+          </div>
+          <button class={btnCls}>Cadastrar alimento</button>
+        </form>
+      </section>
+
+      <section class={cardCls}>
+        <h2 class="font-bold">Cardio</h2>
+        <ul class="mt-2 space-y-2 text-sm text-zinc-600">
+          {planosCardio.map((c) => (
+            <li><strong class="text-zinc-900">{c.titulo}</strong> — {c.modalidade}
+              {c.frequenciaSemana ? ` · ${c.frequenciaSemana}x/semana` : ''}
+              {c.duracaoMin ? ` · ${c.duracaoMin} min` : ''}
+              {c.intensidade ? ` · ${c.intensidade}` : ''}
+              <button type="button" class={delCls} data-excluir="plano_cardio" data-id={c.id}>excluir</button>
+            </li>
+          ))}
+          {planosCardio.length === 0 && <li class="text-zinc-500">Nenhum plano de cardio.</li>}
+        </ul>
+        <form data-tipo="plano_cardio" class="mt-4 space-y-3 border-t border-zinc-100 pt-4">
+          <div class="grid grid-cols-2 gap-3">
+            <input name="titulo" required placeholder="Título" class={inputCls} />
+            <input name="modalidade" required placeholder="Modalidade (ex.: esteira)" class={inputCls} />
+            <input name="frequenciaSemana" type="number" min="1" max="14" placeholder="Vezes/semana" class={inputCls} />
+            <input name="duracaoMin" type="number" min="1" max="600" placeholder="Duração (min)" class={inputCls} />
+            <input name="intensidade" placeholder="Intensidade (ex.: zona 2)" class={`${inputCls} col-span-2`} />
+          </div>
+          <textarea name="observacoes" placeholder="Observações" class={inputCls}></textarea>
+          <button class={btnCls}>Prescrever cardio</button>
+        </form>
+      </section>
+
+      <section class={cardCls}>
+        <h2 class="font-bold">Avaliações físicas</h2>
+        {ultima && (
+          <p class="mt-1 text-sm text-zinc-500">
+            Última em {fmtData(ultima.data)}: {ultima.pesoKg ?? '—'} kg
+            {ultima.imc ? ` · IMC ${ultima.imc}` : ''}
+            {varPeso !== null ? ` · ${varPeso > 0 ? '+' : ''}${varPeso} kg vs. anterior` : ''}
+          </p>
+        )}
+        <ul class="mt-2 space-y-1 text-sm text-zinc-600">
+          {avaliacoes.map((a) => (
+            <li>{fmtData(a.data)} — {a.pesoKg ?? '—'} kg
+              {a.gorduraPct ? ` · gordura ${a.gorduraPct}%` : ''}
+              {a.massaMuscularKg ? ` · massa muscular ${a.massaMuscularKg} kg` : ''}
+              {a.cinturaCm ? ` · cintura ${a.cinturaCm} cm` : ''}
+              <button type="button" class={delCls} data-excluir="avaliacao" data-id={a.id}>excluir</button>
+            </li>
+          ))}
+          {avaliacoes.length === 0 && <li class="text-zinc-500">Nenhuma avaliação.</li>}
+        </ul>
+        <form data-tipo="avaliacao" class="mt-4 space-y-3 border-t border-zinc-100 pt-4">
+          <div class="grid grid-cols-3 gap-3">
+            <label class="text-xs font-semibold text-zinc-600">Data<input name="data" type="date" class={inputCls} /></label>
+            <input name="pesoKg" type="number" step="0.1" placeholder="Peso (kg)" class={inputCls} />
+            <input name="gorduraPct" type="number" step="0.1" placeholder="Gordura %" class={inputCls} />
+            <input name="massaMuscularKg" type="number" step="0.1" placeholder="Massa muscular (kg)" class={inputCls} />
+            <input name="cinturaCm" type="number" step="0.1" placeholder="Cintura (cm)" class={inputCls} />
+            <input name="quadrilCm" type="number" step="0.1" placeholder="Quadril (cm)" class={inputCls} />
+            <input name="peitoCm" type="number" step="0.1" placeholder="Peito (cm)" class={inputCls} />
+            <input name="bracoCm" type="number" step="0.1" placeholder="Braço (cm)" class={inputCls} />
+            <input name="coxaCm" type="number" step="0.1" placeholder="Coxa (cm)" class={inputCls} />
+          </div>
+          <textarea name="observacoes" placeholder="Observações" class={inputCls}></textarea>
+          <button class={btnCls}>Registrar avaliação</button>
+        </form>
+      </section>
+    </div>
+
+    <section class={cardCls}>
+      <h2 class="font-bold">Fotos e exames (por URL)</h2>
+      <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {arquivos.filter((a) => a.tipo === 'FOTO').map((a) => (
+          <figure>
+            <img src={a.url} alt={a.titulo} class="aspect-[3/4] w-full rounded-xl object-cover" loading="lazy" />
+            <figcaption class="mt-1 text-xs text-zinc-500">{a.titulo} {a.data ? `· ${fmtData(a.data)}` : ''}
+              <button type="button" class={delCls} data-excluir="arquivo" data-id={a.id}>excluir</button>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+      <ul class="mt-3 space-y-1 text-sm">
+        {arquivos.filter((a) => a.tipo === 'EXAME').map((a) => (
+          <li><a class="font-semibold text-red-700 underline" href={a.url} target="_blank" rel="noopener">{ARQUIVO_LABEL[a.tipo]}: {a.titulo}</a>
+            {a.data ? ` · ${fmtData(a.data)}` : ''}
+            <button type="button" class={delCls} data-excluir="arquivo" data-id={a.id}>excluir</button>
+          </li>
+        ))}
+        {arquivos.length === 0 && <li class="text-zinc-500">Nenhuma foto ou exame.</li>}
+      </ul>
+      <form data-tipo="arquivo" class="mt-4 space-y-3 border-t border-zinc-100 pt-4">
+        <div class="grid grid-cols-2 gap-3">
+          <select name="tipoArquivo" class={inputCls}>
+            <option value="FOTO">Foto de evolução</option>
+            <option value="EXAME">Exame</option>
+          </select>
+          <input name="data" type="date" aria-label="Data" class={inputCls} />
+          <input name="titulo" required placeholder="Título" class={inputCls} />
+          <input name="url" type="url" required placeholder="URL https://..." class={inputCls} />
+        </div>
+        <button class={btnCls}>Adicionar arquivo</button>
+      </form>
+    </section>
+
+    <div class="space-y-6">
+      <section class={cardCls}>
+        <h2 class="font-bold">Feedbacks</h2>
+        <ul class="mt-2 space-y-2 text-sm text-zinc-600">
+          {feedbacks.map((f) => (
+            <li><strong class="text-zinc-900">{f.autorTipo === 'aluno' ? 'Aluno' : 'Treinador'}</strong>
+              {f.nota ? ` · nota ${f.nota}/5` : ''} — {f.texto}
+              <button type="button" class={delCls} data-excluir="feedback" data-id={f.id}>excluir</button>
+            </li>
+          ))}
+          {feedbacks.length === 0 && <li class="text-zinc-500">Nenhum feedback.</li>}
+        </ul>
+        <form data-tipo="feedback" class="mt-4 space-y-3 border-t border-zinc-100 pt-4">
+          <textarea name="texto" required placeholder="Feedback para o aluno" class={inputCls}></textarea>
+          <button class={btnCls}>Enviar feedback</button>
+        </form>
+      </section>
+
+      <section class={cardCls}>
+        <h2 class="font-bold">Diário do aluno</h2>
+        <ul class="mt-2 space-y-1 text-sm text-zinc-600">
+          {diario.map((d) => (
+            <li>{fmtData(d.data)}
+              {d.humor ? ` · humor ${d.humor}/5` : ''}
+              {d.sonoHoras ? ` · sono ${d.sonoHoras}h` : ''}
+              {d.aguaMl ? ` · água ${d.aguaMl} ml` : ''}
+              {d.texto ? ` — ${d.texto}` : ''}
+            </li>
+          ))}
+          {diario.length === 0 && <li class="text-zinc-500">Sem registros no diário.</li>}
+        </ul>
+      </section>
+
+      <section class={cardCls}>
+        <h2 class="font-bold">Notas internas</h2>
+        <p class="text-xs text-zinc-500">Só o treinador vê. O aluno não recebe as notas.</p>
+        <ul class="mt-2 space-y-2 text-sm text-zinc-600">
+          {notas.map((n) => (
+            <li>{n.fixada ? '📌 ' : ''}{n.titulo ? <strong class="text-zinc-900">{n.titulo}: </strong> : ''}{n.texto}
+              <button type="button" class={delCls} data-excluir="nota" data-id={n.id}>excluir</button>
+            </li>
+          ))}
+          {notas.length === 0 && <li class="text-zinc-500">Nenhuma nota.</li>}
+        </ul>
+        <form data-tipo="nota" class="mt-4 space-y-3 border-t border-zinc-100 pt-4">
+          <input name="titulo" placeholder="Título (opcional)" class={inputCls} />
+          <textarea name="texto" required placeholder="Nota sobre o cliente" class={inputCls}></textarea>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="fixada" /> Fixar nota</label>
+          <button class={btnCls}>Salvar nota</button>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ clienteId: cliente.id }}>
+    const msg = document.getElementById('msg');
+    document.querySelectorAll('form[data-tipo]').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const dados = {};
+        new FormData(form).forEach((v, k) => { dados[k] = v === 'on' ? true : (v || null); });
+        const res = await fetch(`/api/personal/clientes/${clienteId}/prescricao`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tipo: form.dataset.tipo, dados }),
+        });
+        const json = await res.json().catch(() => ({}));
+        msg.textContent = res.ok ? 'Salvo. Atualizando...' : (json.error || 'Erro ao salvar');
+        if (res.ok) setTimeout(() => location.reload(), 500);
+      });
+    });
+    document.querySelectorAll('[data-excluir]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Excluir este registro?')) return;
+        const res = await fetch(
+          `/api/personal/clientes/${clienteId}/prescricao?tipo=${btn.dataset.excluir}&registroId=${btn.dataset.id}`,
+          { method: 'DELETE' });
+        const json = await res.json().catch(() => ({}));
+        msg.textContent = res.ok ? 'Excluído. Atualizando...' : (json.error || 'Erro ao excluir');
+        if (res.ok) setTimeout(() => location.reload(), 500);
+      });
+    });
+  </script>
+</AppLayout>

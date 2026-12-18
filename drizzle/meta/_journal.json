@@ -43,6 +43,13 @@
       "when": 1797564736199,
       "tag": "0005_fase2_clientes_crm",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797596677032,
+      "tag": "0006_fase3_prescricao",
+      "breakpoints": true
     }
   ]
 }
