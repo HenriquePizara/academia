@@ -257,3 +257,131 @@ export type TreinoExercicio = typeof treinoExercicios.$inferSelect;
 export type Execucao = typeof execucoes.$inferSelect;
 export type Assinatura = typeof assinaturas.$inferSelect;
 export type NewAssinatura = typeof assinaturas.$inferInsert;
+
+// Fase 1 comercial (plano Prime x Academia): produtos vendáveis por
+// academia, preços, cupons, pedidos (assinaturas vendidas ao aluno) e
+// carrinhos abandonados. Valores sempre em centavos (inteiro).
+export const produtoTipoEnum = pgEnum('produto_tipo', ['PLANO', 'EVENTO', 'AVULSO']);
+export const produtoStatusEnum = pgEnum('produto_status', ['ATIVO', 'RASCUNHO', 'INATIVO']);
+
+export const produtos = pgTable(
+  'produtos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    nome: varchar('nome', { length: 255 }).notNull(),
+    descricao: text('descricao'),
+    tipo: produtoTipoEnum('tipo').notNull().default('PLANO'),
+    status: produtoStatusEnum('status').notNull().default('RASCUNHO'),
+    duracaoDias: integer('duracao_dias').notNull().default(30),
+    vagas: integer('vagas'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('produtos_academia_idx').on(t.academiaId), index('produtos_status_idx').on(t.status)],
+);
+
+export const precos = pgTable(
+  'precos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    produtoId: uuid('produto_id').notNull().references(() => produtos.id, { onDelete: 'cascade' }),
+    valorCentavos: integer('valor_centavos').notNull(),
+    parcelasMax: integer('parcelas_max').notNull().default(1),
+    recorrente: boolean('recorrente').notNull().default(false),
+    ativo: boolean('ativo').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('precos_produto_idx').on(t.produtoId), index('precos_academia_idx').on(t.academiaId)],
+);
+
+export const cupomTipoEnum = pgEnum('cupom_tipo', ['PERCENTUAL', 'FIXO']);
+
+export const cupons = pgTable(
+  'cupons',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    codigo: varchar('codigo', { length: 64 }).notNull(),
+    tipo: cupomTipoEnum('tipo').notNull(),
+    valor: integer('valor').notNull(), // percentual (1-100) ou centavos
+    validade: date('validade'),
+    limiteUsos: integer('limite_usos'),
+    usos: integer('usos').notNull().default(0),
+    produtoId: uuid('produto_id').references(() => produtos.id, { onDelete: 'set null' }),
+    ativo: boolean('ativo').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('cupons_academia_codigo_key').on(t.academiaId, t.codigo),
+    index('cupons_academia_idx').on(t.academiaId),
+  ],
+);
+
+export const pedidoStatusEnum = pgEnum('pedido_status', [
+  'PENDENTE', 'PAGO', 'RECUSADO', 'EXPIRADO', 'CANCELADO',
+]);
+
+export const pedidos = pgTable(
+  'pedidos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    produtoId: uuid('produto_id').notNull().references(() => produtos.id, { onDelete: 'restrict' }),
+    precoId: uuid('preco_id').references(() => precos.id, { onDelete: 'set null' }),
+    cupomId: uuid('cupom_id').references(() => cupons.id, { onDelete: 'set null' }),
+    alunoId: uuid('aluno_id').references(() => users.id, { onDelete: 'set null' }),
+    compradorNome: varchar('comprador_nome', { length: 255 }).notNull(),
+    compradorEmail: varchar('comprador_email', { length: 255 }).notNull(),
+    compradorTelefone: varchar('comprador_telefone', { length: 32 }),
+    status: pedidoStatusEnum('status').notNull().default('PENDENTE'),
+    metodo: assinaturaMetodoEnum('metodo'),
+    valorBrutoCentavos: integer('valor_bruto_centavos').notNull(),
+    descontoCentavos: integer('desconto_centavos').notNull().default(0),
+    valorCentavos: integer('valor_centavos').notNull(),
+    referenciaExterna: varchar('referencia_externa', { length: 128 }).notNull(),
+    mpPaymentId: varchar('mp_payment_id', { length: 64 }),
+    mpPreapprovalId: varchar('mp_preapproval_id', { length: 64 }),
+    vigenciaInicio: date('vigencia_inicio'),
+    vigenciaFim: date('vigencia_fim'),
+    pagoEm: timestamp('pago_em', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('pedidos_referencia_externa_key').on(t.referenciaExterna),
+    index('pedidos_academia_idx').on(t.academiaId),
+    index('pedidos_status_idx').on(t.status),
+    index('pedidos_aluno_idx').on(t.alunoId),
+  ],
+);
+
+export const carrinhoStatusEnum = pgEnum('carrinho_status', [
+  'INICIADO', 'ABANDONADO', 'CONVERTIDO', 'RECUPERADO',
+]);
+
+export const carrinhosAbandonados = pgTable(
+  'carrinhos_abandonados',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    produtoId: uuid('produto_id').references(() => produtos.id, { onDelete: 'set null' }),
+    pedidoId: uuid('pedido_id').references(() => pedidos.id, { onDelete: 'set null' }),
+    nome: varchar('nome', { length: 255 }),
+    email: varchar('email', { length: 255 }),
+    telefone: varchar('telefone', { length: 32 }),
+    valorCentavos: integer('valor_centavos'),
+    status: carrinhoStatusEnum('status').notNull().default('INICIADO'),
+    ultimoPasso: varchar('ultimo_passo', { length: 64 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('carrinhos_academia_idx').on(t.academiaId), index('carrinhos_status_idx').on(t.status)],
+);
+
+export type Produto = typeof produtos.$inferSelect;
+export type Preco = typeof precos.$inferSelect;
+export type Cupom = typeof cupons.$inferSelect;
+export type Pedido = typeof pedidos.$inferSelect;
+export type CarrinhoAbandonado = typeof carrinhosAbandonados.$inferSelect;

@@ -20,7 +20,7 @@ const PUBLIC_PATHS = [
   '/api/webhooks/mercadopago',
 ];
 const PUBLIC_API_PATHS = ['/api/auth/login', '/api/auth/register'];
-const PUBLIC_PREFIXES = ['/api/auth/login', '/api/auth/register'];
+const PUBLIC_PREFIXES = ['/api/auth/login', '/api/auth/register', '/loja/', '/api/loja/'];
 
 export const onRequest = defineMiddleware(async (context, next) => {
   // Normaliza a barra final: no prerender o pathname vem como /instalar/

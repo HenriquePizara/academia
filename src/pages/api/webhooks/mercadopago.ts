@@ -15,6 +15,8 @@ import {
   marcarAssinaturaPaga,
   marcarAssinaturaPendente,
 } from '../../../lib/queries';
+import { parsePedidoIdFromExternalReference } from '../../../lib/comercial';
+import { marcarPedidoPago, marcarPedidoRecusado } from '../../../lib/comercial-queries';
 
 // Fase 2 — Parte B: webhook do Mercado Pago.
 // POST /api/webhooks/mercadopago
@@ -58,6 +60,19 @@ async function handlePaymentNotification(
   } catch (err) {
     console.error(`[Webhook MP] Pagamento ${paymentId} não encontrado na API:`, err);
     return { status: 'payment_not_found' };
+  }
+
+  // Pedido da loja (Fase 1 comercial): referencia pedido-<uuid>.
+  if (parsePedidoIdFromExternalReference(payment.externalReference)) {
+    if (payment.outcome === 'PAID') {
+      const res = await marcarPedidoPago({ referenciaExterna: payment.externalReference!, mpPaymentId: payment.id });
+      return { status: res?.jaPago ? 'already_paid' : 'pedido_ativado' };
+    }
+    if (payment.outcome === 'FAILED' || payment.outcome === 'EXPIRED') {
+      await marcarPedidoRecusado(payment.externalReference!, payment.outcome === 'EXPIRED');
+      return { status: 'pedido_recusado' };
+    }
+    return { status: 'pending' };
   }
 
   const academiaId = parseAcademiaIdFromExternalReference(payment.externalReference);
@@ -104,6 +119,15 @@ async function handlePreapprovalNotification(
   } catch (err) {
     console.error(`[Webhook MP] Preapproval ${preapprovalId} não encontrado na API:`, err);
     return { status: 'preapproval_not_found' };
+  }
+
+  if (parsePedidoIdFromExternalReference(preapproval.externalReference)) {
+    if (isMpPreapprovalAuthorized(preapproval.status)) {
+      const res = await marcarPedidoPago({ referenciaExterna: preapproval.externalReference!, mpPreapprovalId: preapproval.id });
+      return { status: res?.jaPago ? 'already_paid' : 'pedido_ativado' };
+    }
+    await marcarPedidoRecusado(preapproval.externalReference!);
+    return { status: 'pedido_recusado' };
   }
 
   const academiaId = parseAcademiaIdFromExternalReference(preapproval.externalReference);

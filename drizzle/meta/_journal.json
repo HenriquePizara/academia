@@ -29,6 +29,13 @@
       "when": 1796775977370,
       "tag": "0003_telefone",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797561157461,
+      "tag": "0004_fase1_comercial",
+      "breakpoints": true
     }
   ]
 }
