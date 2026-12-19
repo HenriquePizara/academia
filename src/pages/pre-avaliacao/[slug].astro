@@ -1,6 +1,6 @@
 ---
 import '../../styles/global.css';
-import { OBJETIVOS, PARQ_PERGUNTAS } from '../../lib/captacao';
+import { OBJETIVOS, PARQ_PERGUNTAS, criarTokenFormulario } from '../../lib/captacao';
 import { getPaginaPublica } from '../../lib/captacao-queries';
 
 // Fase D — pré-avaliação pública por link (sem login): objetivo,
@@ -11,6 +11,7 @@ const { slug } = Astro.params;
 const pagina = slug ? await getPaginaPublica(slug) : null;
 if (!pagina) return new Response('Academia não encontrada', { status: 404 });
 const { academia } = pagina;
+const formularioToken = criarTokenFormulario(process.env.JWT_SECRET ?? 'dev-sem-segredo');
 const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
 const labelCls = 'block text-sm font-semibold text-zinc-800';
 ---
@@ -94,8 +95,7 @@ const labelCls = 'block text-sm font-semibold text-zinc-800';
       <p id="msg" class="text-sm font-semibold" role="status"></p>
     </form>
   </main>
-  <script is:inline define:vars={{ slug: academia.slug }}>
-    const abertoEm = Date.now();
+  <script is:inline define:vars={{ slug: academia.slug, formularioToken }}>
     document.getElementById('pre').addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
@@ -109,7 +109,7 @@ const labelCls = 'block text-sm font-semibold text-zinc-800';
           email: f.get('email') || undefined, objetivo: f.get('objetivo'),
           historicoTreino: f.get('historicoTreino') || undefined,
           historicoSaude: f.get('historicoSaude') || undefined,
-          parq, site: f.get('site') || '', formularioAbertoEm: abertoEm,
+          parq, site: f.get('site') || '', formularioToken,
         }),
       });
       const json = await res.json().catch(() => ({}));

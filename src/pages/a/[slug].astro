@@ -2,6 +2,7 @@
 import '../../styles/global.css';
 import { formatarReais } from '../../lib/comercial';
 import { getPaginaPublica } from '../../lib/captacao-queries';
+import { criarTokenFormulario } from '../../lib/captacao';
 
 // Fase D — página pública da academia por slug (sem login): apresentação,
 // planos ativos do tenant e aula experimental (gera lead + agendamento
@@ -10,6 +11,7 @@ const { slug } = Astro.params;
 const pagina = slug ? await getPaginaPublica(slug) : null;
 if (!pagina) return new Response('Academia não encontrada', { status: 404 });
 const { academia, produtos } = pagina;
+const formularioToken = criarTokenFormulario(process.env.JWT_SECRET ?? 'dev-sem-segredo');
 const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
 const labelCls = 'block text-sm font-semibold text-zinc-800';
 ---
@@ -99,8 +101,7 @@ const labelCls = 'block text-sm font-semibold text-zinc-800';
       </p>
     </section>
   </main>
-  <script is:inline define:vars={{ slug: academia.slug }}>
-    const abertoEm = Date.now();
+  <script is:inline define:vars={{ slug: academia.slug, formularioToken }}>
     document.getElementById('experimental').addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
@@ -114,7 +115,7 @@ const labelCls = 'block text-sm font-semibold text-zinc-800';
           dataPreferida: f.get('dataPreferida') || undefined,
           horarioPreferido: f.get('horarioPreferido') || undefined,
           mensagem: f.get('mensagem') || undefined,
-          site: f.get('site') || '', formularioAbertoEm: abertoEm,
+          site: f.get('site') || '', formularioToken,
         }),
       });
       const json = await res.json().catch(() => ({}));

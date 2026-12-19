@@ -5,6 +5,7 @@
 //
 // REGRA DURA do Henrique: WhatsApp só manual. Aqui só nasce texto +
 // link wa.me para o humano clicar; nenhum disparo automático existe.
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { emailValido, normalizarEmail } from './clientes';
 import { diasEntre, statusAdesao } from './adesao';
 import { ehInadimplente, formatarCentavos } from './financeiro';
@@ -35,19 +36,48 @@ export const OBJETIVOS = [
 /**
  * Anti-spam básico dos formulários públicos: honeypot (campo escondido
  * que humano não preenche) + tempo mínimo de preenchimento. O carimbo
- * de abertura vem do cliente, então é só uma barreira contra bot
- * simples — a barreira forte é o rate limit por IP na API.
+ * de abertura é emitido e ASSINADO (HMAC) pelo servidor ao renderizar
+ * a página: bot não forja carimbo antigo nem depende do relógio do
+ * cliente. A barreira forte segue sendo o rate limit por IP na API.
  */
 export const TEMPO_MINIMO_FORM_MS = 2_500;
+
+function assinarCarimbo(abertoEm: number, segredo: string): string {
+  return createHmac('sha256', segredo).update(`formulario:${abertoEm}`).digest('hex');
+}
+
+/** Token do formulário público: "<abertoEm>.<hmac>" emitido no servidor. */
+export function criarTokenFormulario(segredo: string, agoraMs: number = Date.now()): string {
+  return `${agoraMs}.${assinarCarimbo(agoraMs, segredo)}`;
+}
 
 export function checarAntiSpam(
   d: Record<string, unknown>,
   agoraMs: number = Date.now(),
+  segredo?: string | null,
 ): string | null {
   const honeypot = typeof d.site === 'string' ? d.site.trim() : '';
   if (honeypot) return 'Envio recusado';
-  const abertoEm = Number(d.formularioAbertoEm);
-  if (!Number.isFinite(abertoEm) || abertoEm <= 0) return 'Envio recusado: recarregue a página e tente de novo';
+  let abertoEm: number;
+  if (segredo) {
+    const token = typeof d.formularioToken === 'string' ? d.formularioToken : '';
+    const [carimbo, assinatura] = token.split('.');
+    abertoEm = Number(carimbo);
+    if (!Number.isFinite(abertoEm) || abertoEm <= 0 || !assinatura) {
+      return 'Envio recusado: recarregue a página e tente de novo';
+    }
+    const esperada = Buffer.from(assinarCarimbo(abertoEm, segredo));
+    const recebida = Buffer.from(assinatura);
+    if (recebida.length !== esperada.length || !timingSafeEqual(recebida, esperada)) {
+      return 'Envio recusado: recarregue a página e tente de novo';
+    }
+  } else {
+    // Sem segredo configurado (dev local): carimbo simples do cliente.
+    abertoEm = Number(d.formularioAbertoEm);
+    if (!Number.isFinite(abertoEm) || abertoEm <= 0) {
+      return 'Envio recusado: recarregue a página e tente de novo';
+    }
+  }
   const decorrido = agoraMs - abertoEm;
   if (decorrido < TEMPO_MINIMO_FORM_MS) return 'Envio rápido demais: confira os dados e tente de novo';
   if (decorrido > 24 * 60 * 60_000) return 'Formulário expirado: recarregue a página e tente de novo';

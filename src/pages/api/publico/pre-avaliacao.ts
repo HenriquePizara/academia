@@ -21,7 +21,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     RATE_LIMITS.publico.windowMs,
   );
   if (!limite.allowed) return respostaRateLimit(limite.retryAfterSeconds);
-  const spam = checarAntiSpam(body ?? {});
+  const spam = checarAntiSpam(body ?? {}, Date.now(), process.env.JWT_SECRET ?? 'dev-sem-segredo');
   if (spam) return Response.json({ error: spam }, { status: 400 });
   try {
     const row = await registrarPreAvaliacao(slug, body);

@@ -1,7 +1,7 @@
 // Uso: npx tsx tests/captacao-units.ts
 import {
   MODELOS_RETENCAO_PADRAO, PARQ_PERGUNTAS, agregarEstatisticas,
-  checarAntiSpam, diasParaAniversario, mensagemRetencao, percentual,
+  checarAntiSpam, criarTokenFormulario, diasParaAniversario, mensagemRetencao, percentual,
   renderizarModeloRetencao, slugValido, validarLeadExperimental,
   validarPreAvaliacao,
 } from '../src/lib/captacao';
@@ -83,6 +83,19 @@ check('anti-spam honeypot recusa',
 check('anti-spam rapido demais recusa',
   checarAntiSpam({ formularioAbertoEm: AGORA - 100 }, AGORA) !== null);
 check('anti-spam sem carimbo recusa', checarAntiSpam({}, AGORA) !== null);
+{
+  const token = criarTokenFormulario('segredo-teste', AGORA - 10_000);
+  check('anti-spam token assinado ok',
+    checarAntiSpam({ formularioToken: token }, AGORA, 'segredo-teste') === null);
+  check('anti-spam token forjado recusa',
+    checarAntiSpam({ formularioToken: `${AGORA - 10_000}.forjado` }, AGORA, 'segredo-teste') !== null);
+  check('anti-spam token rapido recusa',
+    checarAntiSpam(
+      { formularioToken: criarTokenFormulario('segredo-teste', AGORA - 100) },
+      AGORA, 'segredo-teste') !== null);
+  check('anti-spam carimbo cliente sem token recusa',
+    checarAntiSpam({ formularioAbertoEm: AGORA - 10_000 }, AGORA, 'segredo-teste') !== null);
+}
 check('slug valido', slugValido('academia') && slugValido('minha-academia-2'));
 check('slug invalido', !slugValido('Academia') && !slugValido('../etc')
   && !slugValido('') && !slugValido('a b'));
