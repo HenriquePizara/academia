@@ -1,0 +1,313 @@
+---
+import AppLayout from '../../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../../lib/auth';
+import { DIA_SEMANA_LABEL } from '../../../lib/operacao';
+import { painelOperacao } from '../../../lib/operacao-queries';
+
+// Fase E — operação da academia: check-in/frequência, turmas e
+// horários com capacidade, matrícula/espera, presença por aula,
+// progressão de cargas e ranking opt-in (pontos derivados, 30 dias).
+const user = await getAuthUser(Astro.cookies);
+if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
+  return Astro.redirect('/app', 302);
+}
+const painel = await painelOperacao(user);
+const e = painel.estatisticas;
+const cardCls = 'rounded-2xl border border-zinc-200 bg-white p-5';
+const btnCls = 'rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-sm font-bold text-zinc-800';
+const btnPrimario = 'rounded-xl bg-red-600 px-3 py-1.5 text-sm font-bold text-white';
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+const fmtData = (d: string | null) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '—');
+const maxSemana = Math.max(1, ...e.serieCheckinsSemanal.map((s) => s.checkins));
+---
+<AppLayout ativo="personal_operacao" title="Operação da academia | Academia">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">Operação da academia</h1>
+    <p class="mt-1 text-sm text-zinc-500">Frequência e check-in, turmas com capacidade, presença por aula, progressão de cargas e ranking.</p>
+    <p id="msg" class="mt-2 text-sm font-semibold" role="status"></p>
+  </header>
+
+  <section class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Estatísticas de operação">
+    <div class={cardCls}><p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Check-ins hoje</p><p class="mt-1 text-2xl font-black">{e.checkinsHoje}</p><p class="text-xs text-zinc-500">{e.checkins7d} em 7 dias · {e.checkins30d} em 30 dias</p></div>
+    <div class={cardCls}><p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Alunos que vieram (30d)</p><p class="mt-1 text-2xl font-black">{e.alunosComCheckin30d}</p></div>
+    <div class={cardCls}><p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Turmas ativas</p><p class="mt-1 text-2xl font-black">{e.turmasAtivas}</p><p class="text-xs text-zinc-500">{e.matriculasAtivas} matrículas · {e.matriculasEspera} em espera</p></div>
+    <div class={cardCls}><p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Presença em aulas (30d)</p><p class="mt-1 text-2xl font-black">{e.percentualPresenca30d != null ? `${e.percentualPresenca30d}%` : '—'}</p><p class="text-xs text-zinc-500">{e.presencas30d} presenças · {e.faltas30d} faltas · {e.registrosCarga30d} cargas registradas</p></div>
+  </section>
+
+  <section class={`${cardCls} mb-6`} aria-label="Check-ins por semana">
+    <h2 class="font-bold">Check-ins por semana (8 semanas)</h2>
+    <div class="mt-3 flex items-end gap-2" role="img" aria-label={`Check-ins por semana: ${e.serieCheckinsSemanal.map((s) => `${s.rotulo} ${s.checkins}`).join(', ')}`}>
+      {e.serieCheckinsSemanal.map((s) => (
+        <div class="flex flex-1 flex-col items-center gap-1">
+          <span class="text-xs font-bold">{s.checkins}</span>
+          <div class="w-full rounded-t-lg bg-red-600" style={`height:${Math.max(4, Math.round((s.checkins / maxSemana) * 80))}px`}></div>
+          <span class="text-[11px] text-zinc-500">{s.rotulo}</span>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class={`${cardCls} mb-6`} aria-label="Frequência dos alunos">
+    <h2 class="text-lg font-bold">Frequência dos alunos</h2>
+    <p class="mt-1 text-sm text-zinc-500">Check-in de hoje com um toque. Semana = segunda até hoje; mês = mês atual.</p>
+    {painel.clientes.length === 0
+      ? <p class="mt-2 text-sm text-zinc-500">Nenhum cliente visível ainda.</p>
+      : (
+        <ul class="mt-3 divide-y divide-zinc-100">
+          {painel.clientes.map((c) => (
+            <li class="flex flex-wrap items-center gap-2 py-3">
+              <div class="min-w-0 flex-1">
+                <p class="font-semibold">{c.nome}
+                  {c.frequencia.hoje && <span class="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">Veio hoje</span>}
+                </p>
+                <p class="text-xs text-zinc-500">
+                  Semana {c.frequencia.semanaAtual} · 7d {c.frequencia.ultimos7d} · 30d {c.frequencia.ultimos30d} · Mês {c.frequencia.mesAtual} · Total {c.frequencia.total}
+                  {c.frequencia.ultimaPresenca ? ` · Última: ${fmtData(c.frequencia.ultimaPresenca)}` : ' · Nunca fez check-in'}
+                </p>
+              </div>
+              <a class={btnCls} href={`/app/personal/clientes/${c.id}`}>Ficha</a>
+              {!c.frequencia.hoje && (
+                <button type="button" class={btnPrimario} data-checkin={c.id}>Check-in hoje</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+  </section>
+
+  <section class={`${cardCls} mb-6`} aria-label="Nova turma">
+    <h2 class="text-lg font-bold">Nova turma</h2>
+    <form id="form-turma" class="mt-3 grid gap-3 sm:grid-cols-2">
+      <label class="text-sm font-semibold">Nome<input name="nome" required maxlength="160" class={`${inputCls} mt-1`} placeholder="Ex.: Funcional 18h" /></label>
+      <label class="text-sm font-semibold">Modalidade<input name="modalidade" maxlength="80" class={`${inputCls} mt-1`} placeholder="Ex.: Funcional" /></label>
+      <label class="text-sm font-semibold">Capacidade por aula<input name="capacidade" type="number" min="1" max="500" value="20" class={`${inputCls} mt-1`} /></label>
+      <label class="text-sm font-semibold">Instrutor
+        <select name="instrutorId" class={`${inputCls} mt-1`}>
+          <option value="">Sem instrutor definido</option>
+          {painel.instrutores.map((i) => <option value={i.id}>{i.nome}</option>)}
+        </select>
+      </label>
+      <button type="submit" class={`${btnPrimario} sm:col-span-2`}>Criar turma</button>
+    </form>
+  </section>
+
+  <section class="mb-6" aria-label="Turmas">
+    <h2 class="text-lg font-bold">Turmas e horários</h2>
+    {painel.turmas.length === 0
+      ? <p class="mt-2 text-sm text-zinc-500">Nenhuma turma criada ainda.</p>
+      : painel.turmas.map((t) => (
+        <div class={`${cardCls} mt-4`}>
+          <p class="font-bold">{t.nome}
+            {!t.ativo && <span class="ml-2 rounded-full bg-zinc-200 px-2 py-0.5 text-xs font-bold text-zinc-600">Inativa</span>}
+            {t.lotada && t.ativo && <span class="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-800">Lotada</span>}
+          </p>
+          <p class="mt-1 text-sm text-zinc-500">
+            {t.modalidade ?? 'Sem modalidade'} · {t.matriculasAtivas}/{t.capacidade} matriculados · {t.vagas} vaga(s)
+            {t.matriculasEspera > 0 && ` · ${t.matriculasEspera} em espera`}
+            {t.instrutorNome && ` · Instrutor: ${t.instrutorNome}`}
+          </p>
+          {t.horarios.length > 0 && (
+            <ul class="mt-2 flex flex-wrap gap-2">
+              {t.horarios.map((h) => (
+                <li class="inline-flex items-center gap-2 rounded-full border border-zinc-300 px-3 py-1 text-xs font-semibold">
+                  {h.diaSemanaLabel} {h.horaInicio}{h.horaFim ? `–${h.horaFim}` : ''}
+                  <button type="button" class="font-bold text-red-700" data-remover-horario={h.id} aria-label={`Remover horário ${h.diaSemanaLabel} ${h.horaInicio}`}>×</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form class="form-horario mt-3 grid gap-2 sm:grid-cols-4" data-turma={t.id}>
+            <label class="text-xs font-semibold">Dia
+              <select name="diaSemana" class={`${inputCls} mt-1`}>
+                {DIA_SEMANA_LABEL.map((label, idx) => <option value={idx}>{label}</option>)}
+              </select>
+            </label>
+            <label class="text-xs font-semibold">Início<input name="horaInicio" type="time" required class={`${inputCls} mt-1`} /></label>
+            <label class="text-xs font-semibold">Fim<input name="horaFim" type="time" class={`${inputCls} mt-1`} /></label>
+            <button type="submit" class={`${btnCls} self-end`}>Adicionar horário</button>
+          </form>
+          <form class="form-matricula mt-3 grid gap-2 sm:grid-cols-[1fr_auto]" data-turma={t.id}>
+            <label class="text-xs font-semibold">Matricular aluno (lotada = lista de espera)
+              <select name="clienteId" required class={`${inputCls} mt-1`}>
+                <option value="">Selecione o aluno</option>
+                {painel.clientes.map((c) => <option value={c.id}>{c.nome}</option>)}
+              </select>
+            </label>
+            <button type="submit" class={`${btnPrimario} self-end`}>Matricular</button>
+          </form>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" class={btnCls} data-matriculas={t.id}>Ver matriculados</button>
+            <button type="button" class={btnCls} data-presenca-turma={t.id}>Lista de presença de hoje</button>
+            <button type="button" class={btnCls} data-alternar-turma={t.id} data-ativo={t.ativo ? '0' : '1'}>
+              {t.ativo ? 'Desativar turma' : 'Reativar turma'}
+            </button>
+          </div>
+          <div id={`turma-detalhe-${t.id}`} class="mt-3 text-sm"></div>
+        </div>
+      ))}
+  </section>
+
+  <section class={`${cardCls} mb-6`} aria-label="Registrar carga">
+    <h2 class="text-lg font-bold">Progressão de cargas</h2>
+    <p class="mt-1 text-sm text-zinc-500">Registre a carga executada; o recorde pessoal (PR) é calculado por exercício e aparece na ficha do aluno.</p>
+    <form id="form-carga" class="mt-3 grid gap-3 sm:grid-cols-2">
+      <label class="text-sm font-semibold">Aluno
+        <select name="clienteId" required class={`${inputCls} mt-1`}>
+          <option value="">Selecione o aluno</option>
+          {painel.clientes.map((c) => <option value={c.id}>{c.nome}</option>)}
+        </select>
+      </label>
+      <label class="text-sm font-semibold">Exercício
+        <select name="exercicioId" required class={`${inputCls} mt-1`}>
+          <option value="">Selecione o exercício</option>
+          {painel.exercicios.map((ex) => <option value={ex.id}>{ex.nome}</option>)}
+        </select>
+      </label>
+      <label class="text-sm font-semibold">Carga (kg)<input name="cargaKg" type="number" min="0" max="1000" step="0.5" required class={`${inputCls} mt-1`} /></label>
+      <label class="text-sm font-semibold">Repetições<input name="repeticoes" type="number" min="1" max="500" class={`${inputCls} mt-1`} /></label>
+      <label class="text-sm font-semibold">Séries<input name="series" type="number" min="1" max="50" class={`${inputCls} mt-1`} /></label>
+      <label class="text-sm font-semibold">Data<input name="data" type="date" class={`${inputCls} mt-1`} /></label>
+      <button type="submit" class={`${btnPrimario} sm:col-span-2`}>Registrar carga</button>
+    </form>
+  </section>
+
+  <section class={cardCls} aria-label="Ranking">
+    <h2 class="text-lg font-bold">Ranking (30 dias, opt-in)</h2>
+    <p class="mt-1 text-sm text-zinc-500">
+      Pontos: check-in 10 · presença em turma 10 · treino no diário 5 · meta cumprida 5 · carga registrada 2 · novo PR 15.
+      Só aparece quem autorizou no app ({painel.ranking.participantes} participante(s)).
+    </p>
+    {painel.ranking.ranking.length === 0
+      ? <p class="mt-2 text-sm text-zinc-500">Ninguém no ranking ainda.</p>
+      : (
+        <ol class="mt-3 divide-y divide-zinc-100">
+          {painel.ranking.ranking.map((r) => (
+            <li class="flex items-center gap-3 py-2">
+              <span class="w-8 font-black text-red-700">{r.posicao}º</span>
+              <span class="flex-1 font-semibold">{r.nome}</span>
+              <span class="font-bold">{r.pontos} pts</span>
+            </li>
+          ))}
+        </ol>
+      )}
+  </section>
+
+  <script is:inline>
+    const msg = document.getElementById('msg');
+    async function post(body) {
+      const res = await fetch('/api/personal/operacao', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return { ok: res.ok, json: await res.json().catch(() => ({})) };
+    }
+    async function acao(body, sucesso) {
+      const { ok, json } = await post(body);
+      if (ok) { msg.textContent = sucesso || 'Feito. Recarregando...'; location.reload(); return json; }
+      msg.textContent = json.error || 'Erro ao executar ação';
+      return null;
+    }
+    document.querySelectorAll('[data-checkin]').forEach((btn) => {
+      btn.addEventListener('click', () => acao({ acao: 'checkin', clienteId: btn.dataset.checkin }, 'Check-in registrado.'));
+    });
+    document.querySelectorAll('[data-remover-horario]').forEach((btn) => {
+      btn.addEventListener('click', () => acao({ acao: 'remover_horario', horarioId: btn.dataset.removerHorario }, 'Horário removido.'));
+    });
+    document.querySelectorAll('[data-alternar-turma]').forEach((btn) => {
+      btn.addEventListener('click', () => acao({
+        acao: 'atualizar_turma', turmaId: btn.dataset.alternarTurma,
+        ativo: btn.dataset.ativo === '1',
+      }, 'Turma atualizada.'));
+    });
+    document.getElementById('form-turma')?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      acao({ acao: 'criar_turma', nome: f.get('nome'), modalidade: f.get('modalidade'),
+        capacidade: Number(f.get('capacidade')), instrutorId: f.get('instrutorId') || null }, 'Turma criada.');
+    });
+    document.querySelectorAll('.form-horario').forEach((form) => {
+      form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const f = new FormData(form);
+        acao({ acao: 'adicionar_horario', turmaId: form.dataset.turma,
+          diaSemana: Number(f.get('diaSemana')), horaInicio: f.get('horaInicio'),
+          horaFim: f.get('horaFim') || null }, 'Horário adicionado.');
+      });
+    });
+    document.querySelectorAll('.form-matricula').forEach((form) => {
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const f = new FormData(form);
+        const { ok, json } = await post({ acao: 'matricular',
+          turmaId: form.dataset.turma, clienteId: f.get('clienteId') });
+        if (ok) {
+          msg.textContent = json.matricula?.status === 'ESPERA'
+            ? 'Turma lotada: aluno entrou na lista de espera.'
+            : 'Aluno matriculado.';
+          setTimeout(() => location.reload(), 900);
+        } else msg.textContent = json.error || 'Erro ao matricular';
+      });
+    });
+    document.getElementById('form-carga')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const { ok, json } = await post({ acao: 'carga', clienteId: f.get('clienteId'),
+        exercicioId: f.get('exercicioId'), cargaKg: Number(f.get('cargaKg')),
+        repeticoes: f.get('repeticoes') ? Number(f.get('repeticoes')) : null,
+        series: f.get('series') ? Number(f.get('series')) : null,
+        data: f.get('data') || null });
+      if (ok) {
+        msg.textContent = json.novoPr
+          ? `Novo recorde pessoal em ${json.exercicioNome}!`
+          : 'Carga registrada.';
+        setTimeout(() => location.reload(), 900);
+      } else msg.textContent = json.error || 'Erro ao registrar carga';
+    });
+    document.querySelectorAll('[data-matriculas]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const turmaId = btn.dataset.matriculas;
+        const alvo = document.getElementById(`turma-detalhe-${turmaId}`);
+        const res = await fetch(`/api/personal/operacao?turmaId=${turmaId}`);
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) { msg.textContent = json.error || 'Erro ao listar'; return; }
+        alvo.innerHTML = json.matriculas.length
+          ? '<ul class="divide-y divide-zinc-100">' + json.matriculas.map((m) =>
+              `<li class="flex flex-wrap items-center gap-2 py-2"><span class="flex-1 font-semibold">${m.clienteNome}</span>` +
+              `<span class="text-xs font-bold">${m.status}</span>` +
+              (m.status !== 'CANCELADA'
+                ? `<button type="button" class="rounded-xl border border-zinc-300 px-3 py-1.5 text-sm font-bold" data-cancelar="${m.clienteId}" data-turma="${turmaId}">Cancelar matrícula</button>`
+                : '') + '</li>').join('') + '</ul>'
+          : '<p class="text-zinc-500">Nenhum matriculado ainda.</p>';
+        alvo.querySelectorAll('[data-cancelar]').forEach((b) => {
+          b.addEventListener('click', () => acao({ acao: 'cancelar_matricula',
+            turmaId: b.dataset.turma, clienteId: b.dataset.cancelar }, 'Matrícula cancelada.'));
+        });
+      });
+    });
+    document.querySelectorAll('[data-presenca-turma]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const turmaId = btn.dataset.presencaTurma;
+        const alvo = document.getElementById(`turma-detalhe-${turmaId}`);
+        const res = await fetch(`/api/personal/operacao?turmaId=${turmaId}&presenca=1`);
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) { msg.textContent = json.error || 'Erro ao abrir presença'; return; }
+        alvo.innerHTML = `<p class="font-semibold">Presença de hoje: ${json.presentes} presente(s), ${json.faltas} falta(s), ${json.semMarcacao} sem marcação.</p>` +
+          (json.lista.length
+            ? '<ul class="divide-y divide-zinc-100">' + json.lista.map((l) =>
+                `<li class="flex flex-wrap items-center gap-2 py-2"><span class="flex-1 font-semibold">${l.clienteNome}</span>` +
+                `<span class="text-xs font-bold">${l.presente === true ? 'Presente' : l.presente === false ? 'Falta' : 'Sem marcação'}</span>` +
+                `<button type="button" class="rounded-xl bg-red-600 px-3 py-1.5 text-sm font-bold text-white" data-presente="${l.clienteId}" data-turma="${turmaId}">Presente</button>` +
+                `<button type="button" class="rounded-xl border border-zinc-300 px-3 py-1.5 text-sm font-bold" data-falta="${l.clienteId}" data-turma="${turmaId}">Falta</button></li>`).join('') + '</ul>'
+            : '<p class="text-zinc-500">Nenhum matriculado ativo nesta turma.</p>');
+        alvo.querySelectorAll('[data-presente]').forEach((b) => {
+          b.addEventListener('click', () => acao({ acao: 'presenca', turmaId: b.dataset.turma,
+            clienteId: b.dataset.presente, presente: true }, 'Presença marcada (check-in do dia gerado).'));
+        });
+        alvo.querySelectorAll('[data-falta]').forEach((b) => {
+          b.addEventListener('click', () => acao({ acao: 'presenca', turmaId: b.dataset.turma,
+            clienteId: b.dataset.falta, presente: false }, 'Falta marcada.'));
+        });
+      });
+    });
+  </script>
+</AppLayout>

@@ -431,6 +431,8 @@ export const clientes = pgTable(
     fotoUrl: text('foto_url'),
     observacoes: text('observacoes'),
     etapa: clienteEtapaEnum('etapa').notNull().default('PRE_CADASTRO'),
+    // Fase E: opt-in do ranking/gamificação (padrão fora do ranking).
+    rankingOptin: boolean('ranking_optin').notNull().default(false),
     etapaResponsavelId: uuid('etapa_responsavel_id').references(() => users.id, { onDelete: 'set null' }),
     etapaPrazo: date('etapa_prazo'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -1736,3 +1738,142 @@ export const leadsPublicos = pgTable(
 
 export type PreAvaliacao = typeof preAvaliacoes.$inferSelect;
 export type LeadPublico = typeof leadsPublicos.$inferSelect;
+
+// Fase E (WebDiet — operação de academia): frequência/check-in do
+// aluno (1 por dia), turmas com horários e capacidade por aula,
+// matrícula com lista de espera, lista de presença por aula
+// (turma+data) e progressão de cargas por exercício (PR derivado).
+// Ranking/gamificação é derivado (pontos calculados, sem tabela) e
+// opt-in via clientes.ranking_optin. Toda tabela carrega academiaId;
+// isolamento nas queries (operacao-queries.ts). Mensalidade recorrente
+// fora (Mercado Pago); inadimplência já está na Fase D.
+export const checkins = pgTable(
+  'checkins',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    data: date('data').notNull(),
+    // ALUNO (auto check-in) | RECEPCAO (treinador) | TURMA (presença em aula).
+    origem: varchar('origem', { length: 20 }).notNull().default('RECEPCAO'),
+    observacao: text('observacao'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('checkins_cliente_data_key').on(t.clienteId, t.data),
+    index('checkins_academia_idx').on(t.academiaId),
+    index('checkins_cliente_idx').on(t.clienteId),
+    index('checkins_data_idx').on(t.data),
+  ],
+);
+
+export const turmas = pgTable(
+  'turmas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    instrutorId: uuid('instrutor_id').references(() => users.id, { onDelete: 'set null' }),
+    nome: varchar('nome', { length: 160 }).notNull(),
+    modalidade: varchar('modalidade', { length: 80 }),
+    descricao: text('descricao'),
+    capacidade: integer('capacidade').notNull().default(20),
+    ativo: boolean('ativo').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('turmas_academia_idx').on(t.academiaId),
+    index('turmas_ativo_idx').on(t.ativo),
+  ],
+);
+
+export const turmaHorarios = pgTable(
+  'turma_horarios',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    turmaId: uuid('turma_id').notNull().references(() => turmas.id, { onDelete: 'cascade' }),
+    // 0=domingo ... 6=sábado.
+    diaSemana: integer('dia_semana').notNull(),
+    horaInicio: varchar('hora_inicio', { length: 5 }).notNull(),
+    horaFim: varchar('hora_fim', { length: 5 }),
+    ativo: boolean('ativo').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('turma_horarios_turma_dia_hora_key').on(t.turmaId, t.diaSemana, t.horaInicio),
+    index('turma_horarios_academia_idx').on(t.academiaId),
+    index('turma_horarios_turma_idx').on(t.turmaId),
+  ],
+);
+
+export const turmaMatriculas = pgTable(
+  'turma_matriculas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    turmaId: uuid('turma_id').notNull().references(() => turmas.id, { onDelete: 'cascade' }),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+    // ATIVA | ESPERA (turma lotada) | CANCELADA (validado em lib/operacao.ts).
+    status: varchar('status', { length: 20 }).notNull().default('ATIVA'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('turma_matriculas_turma_cliente_key').on(t.turmaId, t.clienteId),
+    index('turma_matriculas_academia_idx').on(t.academiaId),
+    index('turma_matriculas_turma_idx').on(t.turmaId),
+    index('turma_matriculas_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export const turmaPresencas = pgTable(
+  'turma_presencas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    turmaId: uuid('turma_id').notNull().references(() => turmas.id, { onDelete: 'cascade' }),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    data: date('data').notNull(),
+    presente: boolean('presente').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('turma_presencas_turma_cliente_data_key').on(t.turmaId, t.clienteId, t.data),
+    index('turma_presencas_academia_idx').on(t.academiaId),
+    index('turma_presencas_turma_data_idx').on(t.turmaId, t.data),
+    index('turma_presencas_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export const execucaoExercicios = pgTable(
+  'execucao_exercicios',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+    exercicioId: uuid('exercicio_id').notNull().references(() => exercicios.id, { onDelete: 'restrict' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    data: date('data').notNull(),
+    cargaKg: numeric('carga_kg', { precision: 8, scale: 2 }).notNull(),
+    repeticoes: integer('repeticoes'),
+    series: integer('series'),
+    observacao: text('observacao'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('execucao_exercicios_academia_idx').on(t.academiaId),
+    index('execucao_exercicios_cliente_idx').on(t.clienteId),
+    index('execucao_exercicios_cliente_exercicio_idx').on(t.clienteId, t.exercicioId),
+  ],
+);
+
+export type Checkin = typeof checkins.$inferSelect;
+export type Turma = typeof turmas.$inferSelect;
+export type TurmaHorario = typeof turmaHorarios.$inferSelect;
+export type TurmaMatricula = typeof turmaMatriculas.$inferSelect;
+export type TurmaPresenca = typeof turmaPresencas.$inferSelect;
+export type ExecucaoExercicio = typeof execucaoExercicios.$inferSelect;

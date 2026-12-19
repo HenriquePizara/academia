@@ -12,6 +12,7 @@ interface Props {
     | 'anamnese'
     | 'prescricao'
     | 'adesao'
+    | 'operacao'
     | 'biblioteca'
     | 'comunicacao'
     | 'financeiro'
@@ -22,6 +23,7 @@ interface Props {
     | 'personal_clientes'
     | 'personal_adesao'
   | 'personal_captacao'
+    | 'personal_operacao'
     | 'personal_biblioteca'
     | 'personal_comunicacao'
     | 'personal_financeiro'
@@ -43,6 +45,7 @@ const abasAluno = [
   { id: 'anamnese', label: 'Anamnese', href: '/app/anamnese' },
   { id: 'prescricao', label: 'Prescrição', href: '/app/prescricao' },
   { id: 'adesao', label: 'Adesão', href: '/app/adesao' },
+  { id: 'operacao', label: 'Frequência', href: '/app/operacao' },
   { id: 'biblioteca', label: 'Biblioteca', href: '/app/biblioteca' },
   { id: 'comunicacao', label: 'Comunicação', href: '/app/comunicacao' },
   { id: 'financeiro', label: 'Finanças', href: '/app/financeiro' },
@@ -57,6 +60,7 @@ const abasPersonal = [
   { id: 'personal_clientes', label: 'Clientes', href: '/app/personal/clientes' },
   { id: 'personal_adesao', label: 'Adesão', href: '/app/personal/adesao' },
   { id: 'personal_captacao', label: 'Captação', href: '/app/personal/captacao' },
+  { id: 'personal_operacao', label: 'Operação', href: '/app/personal/operacao' },
   { id: 'personal_biblioteca', label: 'Biblioteca', href: '/app/personal/biblioteca' },
   { id: 'personal_comunicacao', label: 'Comunicação', href: '/app/personal/comunicacao' },
   { id: 'personal_financeiro', label: 'Finanças', href: '/app/personal/financeiro' },
@@ -76,6 +80,8 @@ const icones: Record<string, string> = {
   anamnese: 'M8 3h8M9 3a3 3 0 0 0-3 3v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6a3 3 0 0 0-3-3M9 12h6M9 16h4',
   prescricao: 'M12 3v3m0 12v3M5.6 5.6l2.2 2.2m8.4 8.4 2.2 2.2M3 12h3m12 0h3M5.6 18.4l2.2-2.2m8.4-8.4 2.2-2.2',
   adesao: 'M20 6 9 17l-5-5',
+  operacao: 'M8 2v4M16 2v4M3 8h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm4 12 2 2 4-4',
+  personal_operacao: 'M8 2v4M16 2v4M3 8h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm4 12 2 2 4-4',
   personal_adesao: 'M20 6 9 17l-5-5',
   personal_captacao: 'M12 21s-7-4.6-9.3-9A5.4 5.4 0 0 1 12 6.5 5.4 5.4 0 0 1 21.3 12C19 16.4 12 21 12 21Z',
   personal_alunos: 'M16 19a4 4 0 0 0-8 0M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z',

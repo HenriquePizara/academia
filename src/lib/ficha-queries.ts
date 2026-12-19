@@ -18,6 +18,7 @@ import {
   alertasFicha, frequenciaExecucoes, ordenarTimeline, planoVigente,
   podeVerFichaCompleta, treinoVigente, type EventoTimeline,
 } from './ficha';
+import { resumoOperacaoCliente } from './operacao-queries';
 import {
   checkBateuAlvo, resumoUltimos7Dias, statusAdesao, streakChecks,
   META_TIPO_LABEL,
@@ -342,6 +343,7 @@ async function montarFicha(
       : null,
     grupos, desafios, nps, agenda,
     adesao: adesaoFicha,
+    operacao: await resumoOperacaoCliente(user, cliente.id),
     // Notas só na visão do treinador (getPrescricao já barra o aluno;
     // aqui a garantia é explícita no retorno).
     notas: opcoes.visao === 'treinador' ? prescricao.notas : [],
@@ -483,7 +485,7 @@ export async function getFichaAluno(user: FichaUser) {
     cardioVigente: null,
     podeFinanceiro: true,
     financeiro: { transacoes: [], pedidos, vencidas: 0 },
-    grupos: [], desafios: [], nps: [], agenda: [], notas: [], adesao: null,
+    grupos: [], desafios: [], nps: [], agenda: [], notas: [], adesao: null, operacao: null,
     timeline: ordenarTimeline([
       ...execucoes.map((e) => ({
         tipo: 'execucao', data: e.dataExecucao,

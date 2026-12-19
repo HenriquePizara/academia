@@ -23,7 +23,7 @@ const vazio = 'rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-
 const chip = 'inline-flex items-center rounded-full border border-zinc-300 px-3 py-1 text-xs font-semibold text-zinc-700';
 ---
 <nav aria-label="Seções da ficha" class="mb-6 flex gap-2 overflow-x-auto pb-1">
-  {['Saúde', 'Treino', 'Dieta e cardio', 'Evolução', 'Arquivos', 'Financeiro', 'Adesão', 'Acompanhamento', 'Histórico'].map((s) => (
+  {['Saúde', 'Treino', 'Dieta e cardio', 'Evolução', 'Arquivos', 'Financeiro', 'Adesão', 'Operação', 'Acompanhamento', 'Histórico'].map((s) => (
     <a href={`#ficha-${s.toLowerCase().replaceAll(' ', '-')}`} class={`${chip} shrink-0 hover:bg-zinc-100`}>{s}</a>
   ))}
 </nav>
@@ -492,6 +492,72 @@ const chip = 'inline-flex items-center rounded-full border border-zinc-300 px-3 
         )}
       </div>
     </div>
+  )}
+</section>
+
+
+<section id="ficha-operação" class={`${card} mb-6 scroll-mt-24`}>
+  <h2 class="font-bold text-lg">Operação — frequência, turmas e cargas</h2>
+  {!ficha.operacao ? (
+    <p class={`${vazio} mt-3`}>Frequência e turmas aparecem aqui quando o cadastro estiver vinculado.</p>
+  ) : (
+    <>
+      <dl class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-xl bg-zinc-50 p-3">
+          <dt class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Frequência</dt>
+          <dd class="mt-1 text-sm text-zinc-800">
+            Semana {ficha.operacao.frequencia?.semanaAtual ?? 0} · 30 dias {ficha.operacao.frequencia?.ultimos30d ?? 0} ·
+            Mês {ficha.operacao.frequencia?.mesAtual ?? 0} · Total {ficha.operacao.frequencia?.total ?? 0}
+            {ficha.operacao.frequencia?.hoje ? ' · Veio hoje' : ''}
+          </dd>
+        </div>
+        <div class="rounded-xl bg-zinc-50 p-3">
+          <dt class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Última presença</dt>
+          <dd class="mt-1 text-sm text-zinc-800">
+            {ficha.operacao.frequencia?.ultimaPresenca
+              ? formatarDataBR(ficha.operacao.frequencia.ultimaPresenca)
+              : 'Nenhum check-in ainda'}
+          </dd>
+        </div>
+        <div class="rounded-xl bg-zinc-50 p-3">
+          <dt class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Turmas</dt>
+          <dd class="mt-1 text-sm text-zinc-800">
+            {ficha.operacao.turmas.length
+              ? ficha.operacao.turmas.map((t: any) => `${t.turmaNome} (${t.status.toLowerCase()})`).join(' · ')
+              : 'Sem matrícula em turma'}
+          </dd>
+        </div>
+        <div class="rounded-xl bg-zinc-50 p-3">
+          <dt class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Pontos (30 dias)</dt>
+          <dd class="mt-1 text-sm text-zinc-800">
+            {ficha.operacao.pontos?.total ?? 0} pts
+            {ficha.operacao.pontos?.rankingOptin ? ' · No ranking' : ' · Fora do ranking (opt-in)'}
+          </dd>
+        </div>
+      </dl>
+      {ficha.operacao.prs.length > 0 && (
+        <>
+          <h3 class="mt-4 font-bold">Recordes pessoais (PR)</h3>
+          <ul class="mt-2 divide-y divide-zinc-100">
+            {ficha.operacao.prs.map((pr: any) => (
+              <li class="py-2 text-sm">
+                <span class="font-semibold">{pr.exercicioNome}</span>
+                <span class="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-800">PR {pr.cargaKg} kg</span>
+                <span class="text-zinc-500">
+                  {' '}em {formatarDataBR(pr.data)}{pr.repeticoes ? ` · ${pr.repeticoes} reps` : ''}
+                  {pr.evolucaoKg != null ? ` · Evolução ${pr.evolucaoKg > 0 ? '+' : ''}${pr.evolucaoKg} kg` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p class="mt-3 text-xs text-zinc-500">
+        <a class="font-bold text-red-700 underline" href={treinador ? '/app/personal/operacao' : '/app/operacao'}>
+          Abrir operação completa
+        </a>
+      </p>
+    </>
   )}
 </section>
 

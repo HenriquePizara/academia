@@ -1,0 +1,191 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../lib/auth';
+import { clienteDoAluno } from '../../lib/prescricao-queries';
+import { operacaoAluno } from '../../lib/operacao-queries';
+
+// Fase E — operação do aluno: check-in próprio, frequência, turmas da
+// academia, progressão de cargas/PR e ranking opt-in com pontos.
+const user = await getAuthUser(Astro.cookies);
+if (!user) return Astro.redirect('/login', 302);
+if (user.role !== 'aluno') return Astro.redirect('/app/personal/operacao', 302);
+const cliente = await clienteDoAluno(user);
+const dados = cliente ? await operacaoAluno(user, cliente.id) : null;
+const cardCls = 'rounded-2xl border border-zinc-200 bg-white p-5';
+const btnPrimario = 'rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white';
+const btnCls = 'rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-sm font-bold text-zinc-800';
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+const fmtData = (d: string | null) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '—');
+const f = dados?.frequencia;
+---
+<AppLayout ativo="operacao" title="Frequência e turmas | Academia">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">Frequência e turmas</h1>
+    <p class="mt-1 text-sm text-zinc-500">Seu check-in, suas turmas, suas cargas e seus pontos.</p>
+    <p id="msg" class="mt-2 text-sm font-semibold" role="status"></p>
+  </header>
+
+  {!dados ? (
+    <section class={cardCls}>
+      <p class="text-sm text-zinc-600">Seu login ainda não está vinculado a um cadastro de cliente. Fale com seu personal para liberar frequência, turmas e cargas.</p>
+    </section>
+  ) : (
+    <>
+      <section class={`${cardCls} mb-6`} aria-label="Minha frequência">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex-1">
+            <h2 class="text-lg font-bold">Minha frequência</h2>
+            <p class="mt-1 text-sm text-zinc-500">
+              Semana {f?.semanaAtual ?? 0} · 7 dias {f?.ultimos7d ?? 0} · 30 dias {f?.ultimos30d ?? 0} · Mês {f?.mesAtual ?? 0} · Total {f?.total ?? 0}
+              {f?.ultimaPresenca ? ` · Última presença: ${fmtData(f.ultimaPresenca)}` : ' · Nenhum check-in ainda'}
+            </p>
+          </div>
+          {f?.hoje
+            ? <span class="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-800">Check-in de hoje feito</span>
+            : <button type="button" id="btn-checkin" class={btnPrimario}>Fazer check-in de hoje</button>}
+        </div>
+        {dados.checkins.length > 0 && (
+          <p class="mt-3 text-xs text-zinc-500">
+            Últimos check-ins: {dados.checkins.slice(0, 14).map((c) => fmtData(c.data)).join(' · ')}
+          </p>
+        )}
+      </section>
+
+      <section class="mb-6" aria-label="Turmas da academia">
+        <h2 class="text-lg font-bold">Turmas da academia</h2>
+        {dados.turmas.length === 0
+          ? <p class="mt-2 text-sm text-zinc-500">Nenhuma turma ativa no momento. Pergunte ao seu personal.</p>
+          : dados.turmas.map((t) => (
+            <div class={`${cardCls} mt-4`}>
+              <p class="font-bold">{t.nome}
+                {t.minhaMatricula === 'ATIVA' && <span class="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">Você está matriculado</span>}
+                {t.minhaMatricula === 'ESPERA' && <span class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Você está na lista de espera</span>}
+                {t.lotada && !t.minhaMatricula && <span class="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-800">Lotada</span>}
+              </p>
+              <p class="mt-1 text-sm text-zinc-500">
+                {t.modalidade ?? 'Sem modalidade'} · {t.matriculasAtivas}/{t.capacidade} matriculados · {t.vagas} vaga(s)
+                {t.instrutorNome && ` · Instrutor: ${t.instrutorNome}`}
+              </p>
+              {t.horarios.length > 0 && (
+                <ul class="mt-2 flex flex-wrap gap-2">
+                  {t.horarios.map((h) => (
+                    <li class="rounded-full border border-zinc-300 px-3 py-1 text-xs font-semibold">
+                      {h.diaSemanaLabel} {h.horaInicio}{h.horaFim ? `–${h.horaFim}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        <p class="mt-3 text-xs text-zinc-500">Para entrar ou sair de uma turma, fale com seu personal ou com a recepção.</p>
+      </section>
+
+      <section class={`${cardCls} mb-6`} aria-label="Minhas cargas">
+        <h2 class="text-lg font-bold">Progressão de cargas</h2>
+        <form id="form-carga" class="mt-3 grid gap-3 sm:grid-cols-2">
+          <label class="text-sm font-semibold">Exercício
+            <select name="exercicioId" required class={`${inputCls} mt-1`}>
+              <option value="">Selecione o exercício</option>
+              {dados.exercicios.map((ex) => <option value={ex.id}>{ex.nome}</option>)}
+            </select>
+          </label>
+          <label class="text-sm font-semibold">Carga (kg)<input name="cargaKg" type="number" min="0" max="1000" step="0.5" required class={`${inputCls} mt-1`} /></label>
+          <label class="text-sm font-semibold">Repetições<input name="repeticoes" type="number" min="1" max="500" class={`${inputCls} mt-1`} /></label>
+          <label class="text-sm font-semibold">Séries<input name="series" type="number" min="1" max="50" class={`${inputCls} mt-1`} /></label>
+          <button type="submit" class={`${btnPrimario} sm:col-span-2`}>Registrar carga de hoje</button>
+        </form>
+        {(dados.progressao?.exercicios.length ?? 0) === 0
+          ? <p class="mt-3 text-sm text-zinc-500">Nenhuma carga registrada ainda. Registre a primeira e acompanhe seu recorde pessoal (PR).</p>
+          : (
+            <ul class="mt-4 divide-y divide-zinc-100">
+              {dados.progressao!.exercicios.map((ex) => (
+                <li class="py-3">
+                  <p class="font-semibold">{ex.exercicioNome}
+                    {ex.pr && <span class="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-800">PR {ex.pr.cargaKg} kg</span>}
+                  </p>
+                  <p class="text-xs text-zinc-500">
+                    {ex.totalRegistros} registro(s)
+                    {ex.pr ? ` · Recorde em ${fmtData(ex.pr.data)}${ex.pr.repeticoes ? ` (${ex.pr.repeticoes} reps)` : ''}` : ''}
+                    {ex.ultimo ? ` · Último: ${ex.ultimo.cargaKg} kg em ${fmtData(ex.ultimo.data)}` : ''}
+                    {ex.evolucaoKg != null ? ` · Evolução: ${ex.evolucaoKg > 0 ? '+' : ''}${ex.evolucaoKg} kg` : ''}
+                  </p>
+                  <p class="mt-1 text-xs text-zinc-500">
+                    {ex.serie.slice(-8).map((s) => `${fmtData(s.data).slice(0, 5)}: ${s.cargaKg} kg`).join(' · ')}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+      </section>
+
+      <section class={cardCls} aria-label="Pontos e ranking">
+        <h2 class="text-lg font-bold">Meus pontos (30 dias)</h2>
+        <p class="mt-1 text-3xl font-black">{dados.pontos?.total ?? 0} <span class="text-base text-zinc-500">pts</span></p>
+        <p class="mt-1 text-sm text-zinc-500">
+          Check-ins {dados.pontos?.contagens.checkins ?? 0} · Presenças em turma {dados.pontos?.contagens.presencasTurma ?? 0} ·
+          Treinos no diário {dados.pontos?.contagens.treinosDiario ?? 0} · Metas {dados.pontos?.contagens.checksMeta ?? 0} ·
+          Cargas {dados.pontos?.contagens.registrosCarga ?? 0} · Novos PRs {dados.pontos?.contagens.novosPrs ?? 0}
+        </p>
+        <div class="mt-3 flex flex-wrap items-center gap-3">
+          <p class="text-sm font-semibold">
+            {dados.cliente.rankingOptin
+              ? 'Você participa do ranking da academia.'
+              : 'Você ainda não participa do ranking (só entra quem autoriza).'}
+          </p>
+          <button type="button" id="btn-optin" class={btnCls} data-optin={dados.cliente.rankingOptin ? '0' : '1'}>
+            {dados.cliente.rankingOptin ? 'Sair do ranking' : 'Entrar no ranking'}
+          </button>
+        </div>
+        <h3 class="mt-5 font-bold">Ranking da academia</h3>
+        {dados.ranking.ranking.length === 0
+          ? <p class="mt-2 text-sm text-zinc-500">Ninguém no ranking ainda. Seja o primeiro a entrar.</p>
+          : (
+            <ol class="mt-2 divide-y divide-zinc-100">
+              {dados.ranking.ranking.map((r) => (
+                <li class="flex items-center gap-3 py-2">
+                  <span class="w-8 font-black text-red-700">{r.posicao}º</span>
+                  <span class="flex-1 font-semibold">{r.nome}{r.clienteId === dados.cliente.id ? ' (você)' : ''}</span>
+                  <span class="font-bold">{r.pontos} pts</span>
+                </li>
+              ))}
+            </ol>
+          )}
+      </section>
+    </>
+  )}
+
+  <script is:inline>
+    const msg = document.getElementById('msg');
+    async function post(body) {
+      const res = await fetch('/api/aluno/operacao', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return { ok: res.ok, json: await res.json().catch(() => ({})) };
+    }
+    document.getElementById('btn-checkin')?.addEventListener('click', async () => {
+      const { ok, json } = await post({ acao: 'checkin' });
+      if (ok) { msg.textContent = 'Check-in feito. Bom treino!'; location.reload(); }
+      else msg.textContent = json.error || 'Erro no check-in';
+    });
+    document.getElementById('btn-optin')?.addEventListener('click', async (ev) => {
+      const { ok, json } = await post({ acao: 'ranking_optin', optin: ev.target.dataset.optin === '1' });
+      if (ok) location.reload();
+      else msg.textContent = json.error || 'Erro ao atualizar ranking';
+    });
+    document.getElementById('form-carga')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const { ok, json } = await post({ acao: 'carga', exercicioId: f.get('exercicioId'),
+        cargaKg: Number(f.get('cargaKg')),
+        repeticoes: f.get('repeticoes') ? Number(f.get('repeticoes')) : null,
+        series: f.get('series') ? Number(f.get('series')) : null });
+      if (ok) {
+        msg.textContent = json.novoPr
+          ? `Novo recorde pessoal em ${json.exercicioNome}! Parabéns!`
+          : 'Carga registrada.';
+        setTimeout(() => location.reload(), 900);
+      } else msg.textContent = json.error || 'Erro ao registrar carga';
+    });
+  </script>
+</AppLayout>
