@@ -78,3 +78,43 @@ export const DELETE: APIRoute = async ({ cookies, request }) => {
     return Response.json({ error: err.message || 'Erro ao excluir treino' }, { status: 500 });
   }
 };
+
+// Fase B: ações sobre um treino existente (ativar/inativar com
+// periodização simples, duplicar, salvar como modelo, favoritar).
+export const PATCH: APIRoute = async ({ cookies, request }) => {
+  const user = await getAuthUser(cookies);
+  if (!user) return Response.json({ error: 'Não autenticado' }, { status: 401 });
+  if (user.role !== 'personal' && user.role !== 'admin') {
+    return Response.json({ error: 'Acesso restrito a treinadores' }, { status: 403 });
+  }
+  const body = await request.json().catch(() => null);
+  const treinoId = String(body?.treinoId ?? '');
+  if (!treinoId) return Response.json({ error: 'treinoId é obrigatório' }, { status: 400 });
+  const {
+    alternarFavorito, definirTreinoAtivo, duplicarTreino, salvarTreinoComoModelo,
+  } = await import('../../../lib/nutricao-queries');
+  try {
+    let resultado: unknown = null;
+    switch (body?.acao) {
+      case 'ativar':
+        resultado = await definirTreinoAtivo(user, treinoId, body.ativo !== false, body);
+        break;
+      case 'duplicar':
+        resultado = await duplicarTreino(user, treinoId);
+        break;
+      case 'salvar_modelo':
+        resultado = await salvarTreinoComoModelo(user, treinoId, body.favorito === true);
+        break;
+      case 'favorito':
+        resultado = await alternarFavorito(user, 'TREINO', treinoId);
+        break;
+      default:
+        return Response.json({ error: 'Ação inválida' }, { status: 400 });
+    }
+    return resultado
+      ? Response.json({ success: true, resultado })
+      : Response.json({ error: 'Treino não encontrado' }, { status: 404 });
+  } catch (err: any) {
+    return Response.json({ error: err.message || 'Erro na ação do treino' }, { status: 400 });
+  }
+};

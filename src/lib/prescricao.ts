@@ -70,13 +70,13 @@ export function urlValida(v: unknown): string | null {
   } catch { return null; }
 }
 
-export interface Macros { kcal: number; proteinaG: number; carboG: number; gorduraG: number }
+export interface Macros { kcal: number; proteinaG: number; carboG: number; gorduraG: number; fibraG: number }
 
 const num = (v: string | number | null | undefined) => parseNumero(v) ?? 0;
 
 /** Macros de um item: macros da porção × quantidade de porções. */
 export function macrosDoItem(
-  alimento: { kcal: string | number; proteinaG: string | number; carboG: string | number; gorduraG: string | number },
+  alimento: { kcal: string | number; proteinaG: string | number; carboG: string | number; gorduraG: string | number; fibraG?: string | number | null },
   quantidade: string | number,
 ): Macros {
   const q = num(quantidade);
@@ -86,6 +86,7 @@ export function macrosDoItem(
     proteinaG: r(num(alimento.proteinaG) * q),
     carboG: r(num(alimento.carboG) * q),
     gorduraG: r(num(alimento.gorduraG) * q),
+    fibraG: r(num(alimento.fibraG) * q),
   };
 }
 
@@ -96,6 +97,7 @@ export function somarMacros(itens: Macros[]): Macros {
     proteinaG: r(itens.reduce((a, i) => a + i.proteinaG, 0)),
     carboG: r(itens.reduce((a, i) => a + i.carboG, 0)),
     gorduraG: r(itens.reduce((a, i) => a + i.gorduraG, 0)),
+    fibraG: r(itens.reduce((a, i) => a + (i.fibraG ?? 0), 0)),
   };
 }
 

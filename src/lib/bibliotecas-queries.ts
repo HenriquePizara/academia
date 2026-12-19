@@ -74,7 +74,7 @@ async function modelosCompletos(user: BibliotecaUser) {
       .orderBy(asc(schema.exercicios.nome)),
     db.select({ id: schema.alimentos.id, nome: schema.alimentos.nome, porcao: schema.alimentos.porcao })
       .from(schema.alimentos)
-      .where(and(eq(schema.alimentos.academiaId, acad), eq(schema.alimentos.ativo, true)))
+      .where(and(or(eq(schema.alimentos.academiaId, acad), isNull(schema.alimentos.academiaId)), eq(schema.alimentos.ativo, true)))
       .orderBy(asc(schema.alimentos.nome)),
   ]);
   const refeicaoIds = refeicoesModelo.map((r) => r.id);
@@ -450,6 +450,8 @@ export async function aplicarModelo(
         eq(schema.modeloTreinoExercicios.modeloId, modelo.id)))
       .orderBy(asc(schema.modeloTreinoExercicios.ordem));
     if (itens.length === 0) throw new Error('Modelo de treino sem exercícios');
+    await db.update(schema.treinos).set({ ativo: false, updatedAt: new Date() })
+      .where(and(eq(schema.treinos.academiaId, acad), eq(schema.treinos.alunoId, cliente.userId)));
     const [treino] = await db.insert(schema.treinos).values({
       academiaId: acad,
       nome: modelo.titulo,
@@ -471,10 +473,16 @@ export async function aplicarModelo(
         eq(schema.modeloRefeicoes.modeloId, modelo.id)))
       .orderBy(asc(schema.modeloRefeicoes.ordem));
     if (refeicoesModelo.length === 0) throw new Error('Modelo de dieta sem refeições');
+    await db.update(schema.planosAlimentares).set({ ativo: false, updatedAt: new Date() })
+      .where(and(eq(schema.planosAlimentares.academiaId, acad),
+        eq(schema.planosAlimentares.clienteId, clienteId)));
     const [plano] = await db.insert(schema.planosAlimentares).values({
       academiaId: acad, clienteId, autorId: user.id,
       titulo: modelo.titulo, objetivo: modelo.objetivo,
-      kcalMeta: modelo.kcalMeta, observacoes: modelo.observacoes ?? modelo.descricao,
+      kcalMeta: modelo.kcalMeta, proteinaMetaG: modelo.proteinaMetaG,
+      carboMetaG: modelo.carboMetaG, gorduraMetaG: modelo.gorduraMetaG,
+      fibraMetaG: modelo.fibraMetaG, ativo: true,
+      observacoes: modelo.observacoes ?? modelo.descricao,
     }).returning();
     let totalItens = 0;
     for (const ref of refeicoesModelo) {
@@ -488,7 +496,8 @@ export async function aplicarModelo(
       if (itens.length) {
         await db.insert(schema.refeicaoAlimentos).values(itens.map((i) => ({
           academiaId: acad, refeicaoId: novaRef.id, alimentoId: i.alimentoId,
-          quantidade: i.quantidade, observacoes: i.observacoes,
+          quantidade: i.quantidade, gramas: i.gramas, medidaCaseira: i.medidaCaseira,
+          substitutos: i.substitutos, ordem: i.ordem, observacoes: i.observacoes,
         })));
         totalItens += itens.length;
       }

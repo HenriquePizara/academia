@@ -3,6 +3,10 @@ import AppLayout from '../../../../../layouts/AppLayout.astro';
 import { getAuthUser } from '../../../../../lib/auth';
 import { ARQUIVO_LABEL, variacao } from '../../../../../lib/prescricao';
 import { getPrescricao } from '../../../../../lib/prescricao-queries';
+import DietaEditor from '../../../../../components/personal/DietaEditor';
+import CalculoEnergetico from '../../../../../components/personal/CalculoEnergetico';
+import { idadeDe } from '../../../../../lib/nutricao';
+import { listarCalculos, listarReceitas } from '../../../../../lib/nutricao-queries';
 
 const user = await getAuthUser(Astro.cookies);
 if (!user || (user.role !== 'personal' && user.role !== 'admin')) return Astro.redirect('/app', 302);
@@ -19,6 +23,10 @@ const anterior = avaliacoes[1];
 const varPeso = ultima && anterior ? variacao(ultima.pesoKg, anterior.pesoKg) : null;
 const todasRefeicoes = planosAlimentares.flatMap((p) =>
   p.refeicoes.map((r) => ({ ...r, planoTitulo: p.titulo })));
+const calculos = (await listarCalculos(user, cliente.id)) ?? [];
+const receitas = await listarReceitas(user);
+const alimentosProprios = alimentos.filter((a) => a.academiaId !== null);
+const alimentosBase = alimentos.filter((a) => a.academiaId === null);
 ---
 <AppLayout ativo="personal_clientes" title={`Prescrição · ${cliente.nome}`}>
   <header class="mb-8">
@@ -27,6 +35,36 @@ const todasRefeicoes = planosAlimentares.flatMap((p) =>
     <p class="mt-1 text-sm text-zinc-500">Dieta, cardio, avaliações, fotos, exames, feedbacks, diário e notas. Fotos e exames entram por URL nesta fase.</p>
     <p id="msg" class="mt-2 text-sm font-semibold"></p>
   </header>
+
+  <section class={`${cardCls} mb-6`}>
+    <h2 class="font-bold text-lg">Editor de dieta</h2>
+    <p class="mb-4 mt-1 text-sm text-zinc-500">
+      Busque na base brasileira ({alimentosBase.length} alimentos) ou nos próprios da academia,
+      ajuste gramas/medida caseira e substitutos, e bata a meta sem sair do editor.
+    </p>
+    <DietaEditor client:load clienteId={cliente.id} planos={planosAlimentares as any} />
+  </section>
+
+  <section class={`${cardCls} mb-6`}>
+    <h2 class="font-bold text-lg">Cálculo energético</h2>
+    <p class="mb-4 mt-1 text-sm text-zinc-500">
+      TMB por Mifflin-St Jeor ou Harris-Benedict, ligado à avaliação mais recente.
+      {ultima?.pesoKg ? ` Última avaliação: ${ultima.pesoKg} kg.` : ' Sem avaliação: informe peso e altura.'}
+    </p>
+    <CalculoEnergetico client:load clienteId={cliente.id} sexo={cliente.sexo}
+      idade={idadeDe(cliente.dataNascimento)}
+      pesoKg={ultima?.pesoKg ? Number(ultima.pesoKg) : null}
+      alturaCm={ultima?.alturaCm ?? cliente.alturaCm} />
+    {calculos.length > 0 && (
+      <ul class="mt-4 space-y-1 border-t border-zinc-100 pt-3 text-sm text-zinc-600">
+        {calculos.slice(0, 5).map((c) => (
+          <li>{fmtData(c.createdAt.toISOString().slice(0, 10))} · {c.equacao === 'MIFFLIN' ? 'Mifflin' : 'Harris'} ·
+            TMB {c.tmbKcal} kcal · gasto {c.gastoTotalKcal} · <strong>meta {c.metaKcal} kcal</strong> ·
+            P {c.proteinaG}g · C {c.carboG}g · G {c.gorduraG}g · Fibra {c.fibraG}g</li>
+        ))}
+      </ul>
+    )}
+  </section>
 
   <div class="grid gap-6 lg:grid-cols-2">
     <section class={cardCls}>
@@ -93,7 +131,7 @@ const todasRefeicoes = planosAlimentares.flatMap((p) =>
           </select>
           <div class="grid grid-cols-3 gap-3">
             <select name="alimentoId" required class={`${inputCls} col-span-2`}>
-              {alimentos.map((a) => <option value={a.id}>{a.nome} ({a.porcao})</option>)}
+              {alimentos.slice(0, 200).map((a) => <option value={a.id}>{a.nome} ({a.porcao})</option>)}
             </select>
             <input name="quantidade" type="number" step="0.25" min="0.05" value="1" aria-label="Quantidade de porções" class={inputCls} />
           </div>
@@ -105,13 +143,14 @@ const todasRefeicoes = planosAlimentares.flatMap((p) =>
     <div class="space-y-6">
       <section class={cardCls}>
         <h2 class="font-bold">Alimentos da academia</h2>
+        <p class="mt-1 text-xs text-zinc-500">Base brasileira global: {alimentosBase.length} alimentos (busca no editor). Abaixo, os próprios desta academia.</p>
         <ul class="mt-2 space-y-1 text-sm text-zinc-600">
-          {alimentos.map((a) => (
+          {alimentosProprios.map((a) => (
             <li>{a.nome} ({a.porcao}) — {a.kcal} kcal · P {a.proteinaG}g · C {a.carboG}g · G {a.gorduraG}g
               <button type="button" class={delCls} data-excluir="alimento" data-id={a.id}>excluir</button>
             </li>
           ))}
-          {alimentos.length === 0 && <li class="text-zinc-500">Nenhum alimento cadastrado.</li>}
+          {alimentosProprios.length === 0 && <li class="text-zinc-500">Nenhum alimento próprio cadastrado.</li>}
         </ul>
         <form data-tipo="alimento" class="mt-4 space-y-3 border-t border-zinc-100 pt-4">
           <div class="grid grid-cols-2 gap-3">
@@ -121,6 +160,10 @@ const todasRefeicoes = planosAlimentares.flatMap((p) =>
             <input name="proteinaG" type="number" step="0.1" min="0" placeholder="Proteína (g)" class={inputCls} />
             <input name="carboG" type="number" step="0.1" min="0" placeholder="Carbo (g)" class={inputCls} />
             <input name="gorduraG" type="number" step="0.1" min="0" placeholder="Gordura (g)" class={inputCls} />
+            <input name="fibraG" type="number" step="0.1" min="0" placeholder="Fibra (g)" class={inputCls} />
+            <input name="categoria" placeholder="Categoria" class={inputCls} />
+            <input name="medidaCaseira" placeholder="Medida caseira (ex.: 1 colher)" class={inputCls} />
+            <input name="medidaCaseiraGramas" type="number" min="1" placeholder="Gramas da medida" class={inputCls} />
           </div>
           <button class={btnCls}>Cadastrar alimento</button>
         </form>
@@ -279,6 +322,34 @@ const todasRefeicoes = planosAlimentares.flatMap((p) =>
     </div>
   </div>
 
+  <section class={`${cardCls} mt-6`}>
+    <h2 class="font-bold">Receitas da academia</h2>
+    {receitas.length === 0 && <p class="mt-2 text-sm text-zinc-500">Nenhuma receita ainda. Crie pela API/editor ou cadastre a primeira abaixo.</p>}
+    <ul class="mt-2 space-y-2 text-sm text-zinc-600">
+      {receitas.map((r) => (
+        <li><strong class="text-zinc-900">{r.favorito ? '★ ' : ''}{r.titulo}</strong>
+          {' '}· {r.porcoes} porção(ões) · por porção: {Math.round((r.macrosPorPorcao as any).kcal)} kcal ·
+          P {(r.macrosPorPorcao as any).proteinaG}g · C {(r.macrosPorPorcao as any).carboG}g ·
+          G {(r.macrosPorPorcao as any).gorduraG}g · Fibra {(r.macrosPorPorcao as any).fibraG}g
+          <span class="block text-xs">{r.ingredientes.map((i) => `${i.alimentoNome} ${i.gramas}g`).join(' · ')}</span>
+          {r.modoPreparo && <span class="block text-xs">{r.modoPreparo}</span>}
+        </li>
+      ))}
+    </ul>
+    <form id="form-receita" class="mt-4 space-y-3 border-t border-zinc-100 pt-4">
+      <h3 class="text-sm font-bold">Nova receita (ingredientes da base)</h3>
+      <div class="grid grid-cols-2 gap-3">
+        <input name="titulo" required placeholder="Título da receita" class={inputCls} />
+        <input name="porcoes" type="number" min="1" value="1" aria-label="Porções" class={inputCls} />
+      </div>
+      <textarea name="ingredientes" required rows="3" class={inputCls}
+        placeholder="Um ingrediente por linha: nome exato do alimento; gramas (ex.: Peito de frango grelhado; 200)"></textarea>
+      <textarea name="modoPreparo" placeholder="Modo de preparo" class={inputCls}></textarea>
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="favorito" /> Favorita</label>
+      <button class={btnCls}>Salvar receita</button>
+    </form>
+  </section>
+
   <script is:inline define:vars={{ clienteId: cliente.id }}>
     const msg = document.getElementById('msg');
     document.querySelectorAll('form[data-tipo]').forEach((form) => {
@@ -294,6 +365,32 @@ const todasRefeicoes = planosAlimentares.flatMap((p) =>
         msg.textContent = res.ok ? 'Salvo. Atualizando...' : (json.error || 'Erro ao salvar');
         if (res.ok) setTimeout(() => location.reload(), 500);
       });
+    });
+    document.getElementById('form-receita')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const linhas = form.ingredientes.value.split('\n').map((l) => l.trim()).filter(Boolean);
+      const ingredientes = [];
+      for (const linha of linhas) {
+        const [nome, gramas] = linha.split(';').map((x) => x.trim());
+        const busca = await fetch(`/api/personal/clientes/${clienteId}/nutricao?busca=${encodeURIComponent(nome)}`);
+        const json = await busca.json().catch(() => ({}));
+        const achado = (json.alimentos || []).find((a) => a.nome.toLowerCase() === nome.toLowerCase())
+          || (json.alimentos || [])[0];
+        if (!achado) { msg.textContent = `Alimento não encontrado: ${nome}`; return; }
+        ingredientes.push({ alimentoId: achado.id, gramas: Number(gramas) || 100 });
+      }
+      const res = await fetch(`/api/personal/clientes/${clienteId}/nutricao`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ acao: 'receita', dados: {
+          titulo: form.titulo.value, porcoes: Number(form.porcoes.value) || 1,
+          modoPreparo: form.modoPreparo.value || null,
+          favorito: form.favorito.checked, ingredientes,
+        } }),
+      });
+      const json = await res.json().catch(() => ({}));
+      msg.textContent = res.ok ? 'Receita salva. Atualizando...' : (json.error || 'Erro ao salvar receita');
+      if (res.ok) setTimeout(() => location.reload(), 500);
     });
     document.querySelectorAll('[data-excluir]').forEach((btn) => {
       btn.addEventListener('click', async () => {

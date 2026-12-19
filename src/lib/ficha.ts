@@ -48,12 +48,13 @@ export function planoVigente<T extends Datado & { ativo: boolean }>(
 }
 
 /**
- * Treino vigente = mais recente (treinos não têm flag `ativo` — pendência
- * registrada; quando existir, esta função passa a filtrar por ela).
+ * Treino vigente = ativo mais recente (flag `ativo` da Fase B; registros
+ * antigos sem a flag contam como ativos).
  */
-export function treinoVigente<T extends Datado>(treinos: T[]): T | null {
-  if (treinos.length === 0) return null;
-  return [...treinos].sort((a, b) => instante(b.createdAt) - instante(a.createdAt))[0];
+export function treinoVigente<T extends Datado & { ativo?: boolean }>(treinos: T[]): T | null {
+  const ativos = treinos.filter((t) => t.ativo !== false);
+  if (ativos.length === 0) return null;
+  return [...ativos].sort((a, b) => instante(b.createdAt) - instante(a.createdAt))[0];
 }
 
 export interface Frequencia {

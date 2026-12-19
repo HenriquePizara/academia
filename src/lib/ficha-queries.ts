@@ -94,7 +94,8 @@ async function montarFicha(
       alunoId
         ? db.select({
             id: schema.treinos.id, nome: schema.treinos.nome,
-            observacoes: schema.treinos.observacoes,
+            observacoes: schema.treinos.observacoes, ativo: schema.treinos.ativo,
+            fase: schema.treinos.fase, diaSemana: schema.treinos.diaSemana,
             personalId: schema.treinos.personalId,
             createdAt: schema.treinos.createdAt,
           }).from(schema.treinos).where(and(
@@ -358,7 +359,9 @@ export async function getFichaAluno(user: FichaUser) {
     )).limit(1),
     db.select({
       id: schema.treinos.id, nome: schema.treinos.nome,
-      observacoes: schema.treinos.observacoes, personalId: schema.treinos.personalId,
+      observacoes: schema.treinos.observacoes, ativo: schema.treinos.ativo,
+      fase: schema.treinos.fase, diaSemana: schema.treinos.diaSemana,
+      personalId: schema.treinos.personalId,
       createdAt: schema.treinos.createdAt,
     }).from(schema.treinos).where(and(
       eq(schema.treinos.academiaId, acad), eq(schema.treinos.alunoId, user.id),

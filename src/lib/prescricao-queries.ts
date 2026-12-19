@@ -3,6 +3,7 @@
 // os clientes dele, os sem personal e os da etapa dele (mesma regra do CRM
 // da Fase 2); aluno vê só o próprio cadastro vinculado (userId).
 import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { macrosPorGramas } from './nutricao';
 import { db, schema } from '../db/client';
 import {
   imc, inteiroNaFaixa, macrosDoItem, numeroNaFaixa, parseData, parseHorario,
@@ -57,14 +58,23 @@ export async function getPrescricao(user: PrescricaoUser, clienteId: string) {
 
   const [alimentos, planos, cardio, avaliacoes, arquivos, feedbacks, diario, notas] =
     await Promise.all([
+      // Fase B: base global (academiaId NULL) + alimentos próprios do tenant.
       db.select().from(schema.alimentos)
-        .where(and(eq(schema.alimentos.academiaId, acad), eq(schema.alimentos.ativo, true)))
+        .where(and(
+          or(eq(schema.alimentos.academiaId, acad), isNull(schema.alimentos.academiaId)),
+          eq(schema.alimentos.ativo, true),
+        ))
         .orderBy(asc(schema.alimentos.nome)),
+      // Aluno só recebe a dieta ativa; treinador vê todas.
       db.select().from(schema.planosAlimentares)
-        .where(doCliente(schema.planosAlimentares))
+        .where(user.role === 'aluno'
+          ? and(doCliente(schema.planosAlimentares), eq(schema.planosAlimentares.ativo, true))
+          : doCliente(schema.planosAlimentares))
         .orderBy(desc(schema.planosAlimentares.ativo), desc(schema.planosAlimentares.createdAt)),
       db.select().from(schema.planosCardio)
-        .where(doCliente(schema.planosCardio))
+        .where(user.role === 'aluno'
+          ? and(doCliente(schema.planosCardio), eq(schema.planosCardio.ativo, true))
+          : doCliente(schema.planosCardio))
         .orderBy(desc(schema.planosCardio.ativo), desc(schema.planosCardio.createdAt)),
       db.select().from(schema.avaliacoesFisicas)
         .where(doCliente(schema.avaliacoesFisicas))
@@ -99,7 +109,7 @@ export async function getPrescricao(user: PrescricaoUser, clienteId: string) {
         .where(and(
           eq(schema.refeicaoAlimentos.academiaId, acad),
           inArray(schema.refeicaoAlimentos.refeicaoId, refeicaoIds),
-        ))
+        )).orderBy(asc(schema.refeicaoAlimentos.ordem))
     : [];
   const alimentoPorId = new Map(alimentos.map((a) => [a.id, a]));
   const planosCompletos = planos.map((plano) => {
@@ -110,7 +120,11 @@ export async function getPrescricao(user: PrescricaoUser, clienteId: string) {
           ...i,
           alimentoNome: alimento?.nome ?? 'Alimento removido',
           porcao: alimento?.porcao ?? '',
-          macros: alimento ? macrosDoItem(alimento, i.quantidade) : null,
+          categoria: alimento?.categoria ?? null,
+          // Fase B: gramas mandam no cálculo; quantidade é o legado.
+          macros: alimento
+            ? (i.gramas ? macrosPorGramas(alimento, i.gramas) : macrosDoItem(alimento, i.quantidade))
+            : null,
         };
       });
       return {
@@ -126,6 +140,7 @@ export async function getPrescricao(user: PrescricaoUser, clienteId: string) {
     cliente: {
       id: cliente.id, nome: cliente.nome, userId: cliente.userId,
       personalId: cliente.personalId, alturaCm: cliente.alturaCm,
+      sexo: cliente.sexo, dataNascimento: cliente.dataNascimento,
     },
     alimentos,
     planosAlimentares: planosCompletos,
@@ -173,6 +188,12 @@ export async function criarRegistro(
         proteinaG: str(numeroNaFaixa(d.proteinaG, 0, 500) ?? 0)!,
         carboG: str(numeroNaFaixa(d.carboG, 0, 500) ?? 0)!,
         gorduraG: str(numeroNaFaixa(d.gorduraG, 0, 500) ?? 0)!,
+        fibraG: str(numeroNaFaixa(d.fibraG, 0, 200) ?? 0)!,
+        categoria: textoLimpo(d.categoria, 60) ?? 'Próprio da academia',
+        fonte: 'Alimento da academia',
+        porcaoGramas: inteiroNaFaixa(d.porcaoGramas, 1, 2000) ?? 100,
+        medidaCaseira: textoLimpo(d.medidaCaseira, 80),
+        medidaCaseiraGramas: inteiroNaFaixa(d.medidaCaseiraGramas, 1, 2000),
       }).returning();
       return row;
     }
@@ -182,6 +203,10 @@ export async function criarRegistro(
         titulo: obrigatorio(textoLimpo(d.titulo, 160), 'Título do plano é obrigatório'),
         objetivo: textoLimpo(d.objetivo, 160),
         kcalMeta: inteiroNaFaixa(d.kcalMeta, 500, 10000),
+        proteinaMetaG: inteiroNaFaixa(d.proteinaMetaG, 0, 1000),
+        carboMetaG: inteiroNaFaixa(d.carboMetaG, 0, 1500),
+        gorduraMetaG: inteiroNaFaixa(d.gorduraMetaG, 0, 500),
+        fibraMetaG: inteiroNaFaixa(d.fibraMetaG, 0, 200),
         inicio: parseData(d.inicio), fim: parseData(d.fim),
         observacoes: obs,
       }).returning();
@@ -223,13 +248,16 @@ export async function criarRegistro(
         .from(schema.alimentos)
         .where(and(
           eq(schema.alimentos.id, alimentoId),
-          eq(schema.alimentos.academiaId, user.academiaId),
+          or(eq(schema.alimentos.academiaId, user.academiaId),
+            isNull(schema.alimentos.academiaId)),
         )).limit(1);
       if (!alimento) throw new Error('Alimento não pertence a esta academia');
       const [row] = await db.insert(schema.refeicaoAlimentos).values({
         academiaId: user.academiaId, refeicaoId, alimentoId,
         quantidade: str(obrigatorio(
           numeroNaFaixa(d.quantidade ?? 1, 0.05, 50), 'Quantidade inválida'))!,
+        gramas: inteiroNaFaixa(d.gramas, 1, 2000),
+        medidaCaseira: textoLimpo(d.medidaCaseira, 80),
         observacoes: obs,
       }).returning();
       return row;

@@ -50,6 +50,8 @@ export async function getTreinoCompleto(treinoId: string, alunoId: string, acade
         eq(schema.treinos.id, treinoId),
         eq(schema.treinos.alunoId, alunoId),
         eq(schema.treinos.academiaId, academiaId),
+        // Fase B: aluno só abre o treino ativo.
+        eq(schema.treinos.ativo, true),
       ),
     )
     .limit(1);
@@ -109,11 +111,14 @@ export async function listarTreinosDoAluno(alunoId: string, academiaId: string) 
       id: schema.treinos.id,
       nome: schema.treinos.nome,
       observacoes: schema.treinos.observacoes,
+      ativo: schema.treinos.ativo,
+      fase: schema.treinos.fase,
+      diaSemana: schema.treinos.diaSemana,
       personalNome: schema.users.nome,
     })
     .from(schema.treinos)
     .innerJoin(schema.users, eq(schema.users.id, schema.treinos.personalId))
-    .where(and(eq(schema.treinos.alunoId, alunoId), eq(schema.treinos.academiaId, academiaId)))
+    .where(and(eq(schema.treinos.alunoId, alunoId), eq(schema.treinos.academiaId, academiaId), eq(schema.treinos.ativo, true)))
     .orderBy(schema.treinos.createdAt);
 
   if (treinos.length === 0) return [];
@@ -561,6 +566,8 @@ export async function salvarTreinoComExercicios(dados: SalvarTreinoInput) {
       .delete(schema.treinoExercicios)
       .where(eq(schema.treinoExercicios.treinoId, treinoId));
   } else {
+    await db.update(schema.treinos).set({ ativo: false, updatedAt: dsql`now()` })
+      .where(and(eq(schema.treinos.academiaId, dados.academiaId), eq(schema.treinos.alunoId, dados.alunoId)));
     const [novo] = await db
       .insert(schema.treinos)
       .values({

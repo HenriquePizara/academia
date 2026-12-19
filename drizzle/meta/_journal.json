@@ -78,6 +78,20 @@
       "when": 1797601047564,
       "tag": "0010_fase7_plataforma_ia",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797704944107,
+      "tag": "0011_push_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797705146518,
+      "tag": "0012_faseb_webdiet",
+      "breakpoints": true
     }
   ]
 }

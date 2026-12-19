@@ -116,6 +116,11 @@ export const treinos = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     observacoes: text('observacoes'),
+    // Fase B: flag ativo (único por aluno, garantido nas queries) e
+    // periodização simples por fase/dia (texto livre curto).
+    ativo: boolean('ativo').notNull().default(true),
+    fase: varchar('fase', { length: 60 }),
+    diaSemana: varchar('dia_semana', { length: 30 }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -123,6 +128,8 @@ export const treinos = pgTable(
     index('treinos_academia_id_idx').on(t.academiaId),
     index('treinos_personal_id_idx').on(t.personalId),
     index('treinos_aluno_id_idx').on(t.alunoId),
+    // Índice da migration avulsa 0001_execucao_unica (reconciliado na Fase B).
+    index('treinos_aluno_id_created_idx').on(t.alunoId, t.createdAt),
   ],
 );
 
@@ -168,6 +175,9 @@ export const execucoes = pgTable(
     index('execucoes_academia_id_idx').on(t.academiaId),
     index('execucoes_treino_id_idx').on(t.treinoId),
     index('execucoes_aluno_data_idx').on(t.alunoId, t.dataExecucao),
+    // Único da migration avulsa 0001_execucao_unica (reconciliado na Fase B):
+    // um aluno não registra duas execuções do mesmo treino na mesma data.
+    uniqueIndex('execucoes_treino_aluno_data_key').on(t.treinoId, t.alunoId, t.dataExecucao),
   ],
 );
 
@@ -514,8 +524,16 @@ export const alimentos = pgTable(
   'alimentos',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    // Fase B: academiaId NULL = base brasileira global (tipo TACO, seed);
+    // preenchido = alimento próprio do tenant.
+    academiaId: uuid('academia_id').references(() => academias.id, { onDelete: 'restrict' }),
     nome: varchar('nome', { length: 160 }).notNull(),
+    categoria: varchar('categoria', { length: 60 }),
+    fonte: varchar('fonte', { length: 60 }),
+    fibraG: numeric('fibra_g', { precision: 7, scale: 1 }).notNull().default('0'),
+    porcaoGramas: integer('porcao_gramas').notNull().default(100),
+    medidaCaseira: varchar('medida_caseira', { length: 80 }),
+    medidaCaseiraGramas: integer('medida_caseira_gramas'),
     // Porção de referência dos macros, ex.: "100 g", "1 unidade (50 g)".
     porcao: varchar('porcao', { length: 80 }).notNull().default('100 g'),
     kcal: numeric('kcal', { precision: 8, scale: 1 }).notNull().default('0'),
@@ -540,6 +558,11 @@ export const planosAlimentares = pgTable(
     titulo: varchar('titulo', { length: 160 }).notNull(),
     objetivo: varchar('objetivo', { length: 160 }),
     kcalMeta: integer('kcal_meta'),
+    // Fase B: metas de macro (g/dia) vindas do cálculo energético.
+    proteinaMetaG: integer('proteina_meta_g'),
+    carboMetaG: integer('carbo_meta_g'),
+    gorduraMetaG: integer('gordura_meta_g'),
+    fibraMetaG: integer('fibra_meta_g'),
     inicio: date('inicio'),
     fim: date('fim'),
     ativo: boolean('ativo').notNull().default(true),
@@ -578,6 +601,12 @@ export const refeicaoAlimentos = pgTable(
     alimentoId: uuid('alimento_id').notNull().references(() => alimentos.id, { onDelete: 'restrict' }),
     // Quantidade em múltiplos da porção de referência (1 = uma porção).
     quantidade: numeric('quantidade', { precision: 6, scale: 2 }).notNull().default('1'),
+    // Fase B: quantidade em gramas (fonte do cálculo quando presente),
+    // medida caseira exibida e substitutos/equivalentes (snapshot JSON).
+    gramas: integer('gramas'),
+    medidaCaseira: varchar('medida_caseira', { length: 80 }),
+    substitutos: jsonb('substitutos'),
+    ordem: integer('ordem').notNull().default(0),
     observacoes: text('observacoes'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -734,6 +763,11 @@ export const modelos = pgTable(
     intensidade: varchar('intensidade', { length: 80 }),
     // Meta do modelo de dieta.
     kcalMeta: integer('kcal_meta'),
+    proteinaMetaG: integer('proteina_meta_g'),
+    carboMetaG: integer('carbo_meta_g'),
+    gorduraMetaG: integer('gordura_meta_g'),
+    fibraMetaG: integer('fibra_meta_g'),
+    favorito: boolean('favorito').notNull().default(false),
     observacoes: text('observacoes'),
     ativo: boolean('ativo').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -791,6 +825,10 @@ export const modeloRefeicaoAlimentos = pgTable(
     refeicaoId: uuid('refeicao_id').notNull().references(() => modeloRefeicoes.id, { onDelete: 'cascade' }),
     alimentoId: uuid('alimento_id').notNull().references(() => alimentos.id, { onDelete: 'restrict' }),
     quantidade: numeric('quantidade', { precision: 6, scale: 2 }).notNull().default('1'),
+    gramas: integer('gramas'),
+    medidaCaseira: varchar('medida_caseira', { length: 80 }),
+    substitutos: jsonb('substitutos'),
+    ordem: integer('ordem').notNull().default(0),
     observacoes: text('observacoes'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1464,3 +1502,100 @@ export const pushSubscriptions = pgTable(
 );
 
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
+
+// Fase B (WebDiet) — cálculo energético, receitas e favoritos polimórficos.
+// Dieta/refeições/itens reaproveitam planos_alimentares/refeicoes/
+// refeicao_alimentos das fases 3–4; alimentos ganha base global (NULL).
+export const calculosEnergeticos = pgTable(
+  'calculos_energeticos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...baseCliente,
+    avaliacaoId: uuid('avaliacao_id').references(() => avaliacoesFisicas.id, { onDelete: 'set null' }),
+    equacao: varchar('equacao', { length: 20 }).notNull().default('MIFFLIN'),
+    sexo: varchar('sexo', { length: 12 }).notNull(),
+    idade: integer('idade').notNull(),
+    pesoKg: numeric('peso_kg', { precision: 6, scale: 2 }).notNull(),
+    alturaCm: integer('altura_cm').notNull(),
+    fatorAtividade: numeric('fator_atividade', { precision: 4, scale: 3 }).notNull(),
+    objetivo: varchar('objetivo', { length: 16 }).notNull().default('MANUTENCAO'),
+    ajusteKcal: integer('ajuste_kcal').notNull().default(0),
+    tmbKcal: integer('tmb_kcal').notNull(),
+    gastoTotalKcal: integer('gasto_total_kcal').notNull(),
+    metaKcal: integer('meta_kcal').notNull(),
+    proteinaG: integer('proteina_g').notNull(),
+    carboG: integer('carbo_g').notNull(),
+    gorduraG: integer('gordura_g').notNull(),
+    fibraG: integer('fibra_g').notNull(),
+    proteinaGkg: numeric('proteina_gkg', { precision: 4, scale: 2 }).notNull(),
+    gorduraGkg: numeric('gordura_gkg', { precision: 4, scale: 2 }).notNull(),
+    observacoes: text('observacoes'),
+  },
+  (t) => [
+    index('calculos_academia_idx').on(t.academiaId),
+    index('calculos_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export const receitas = pgTable(
+  'receitas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    titulo: varchar('titulo', { length: 160 }).notNull(),
+    descricao: text('descricao'),
+    modoPreparo: text('modo_preparo'),
+    porcoes: integer('porcoes').notNull().default(1),
+    favorito: boolean('favorito').notNull().default(false),
+    ativo: boolean('ativo').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('receitas_academia_titulo_key').on(t.academiaId, t.titulo),
+    index('receitas_academia_idx').on(t.academiaId),
+  ],
+);
+
+export const receitaIngredientes = pgTable(
+  'receita_ingredientes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    receitaId: uuid('receita_id').notNull().references(() => receitas.id, { onDelete: 'cascade' }),
+    alimentoId: uuid('alimento_id').notNull().references(() => alimentos.id, { onDelete: 'restrict' }),
+    gramas: integer('gramas').notNull().default(100),
+    medidaCaseira: varchar('medida_caseira', { length: 80 }),
+    ordem: integer('ordem').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('receita_ing_academia_idx').on(t.academiaId),
+    index('receita_ing_receita_idx').on(t.receitaId),
+  ],
+);
+
+// Favorito polimórfico por usuário: tipo = DIETA | TREINO | MODELO |
+// ALIMENTO | RECEITA; referenciaId aponta para a tabela do tipo.
+export const favoritos = pgTable(
+  'favoritos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    tipo: varchar('tipo', { length: 16 }).notNull(),
+    referenciaId: uuid('referencia_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('favoritos_user_tipo_ref_key').on(t.userId, t.tipo, t.referenciaId),
+    index('favoritos_academia_idx').on(t.academiaId),
+    index('favoritos_user_idx').on(t.userId),
+  ],
+);
+
+export type CalculoEnergetico = typeof calculosEnergeticos.$inferSelect;
+export type Receita = typeof receitas.$inferSelect;
+export type ReceitaIngrediente = typeof receitaIngredientes.$inferSelect;
+export type Favorito = typeof favoritos.$inferSelect;
