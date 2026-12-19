@@ -1,0 +1,271 @@
+---
+import AppLayout from '../../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../../lib/auth';
+import { PARQ_PERGUNTAS } from '../../../lib/captacao';
+import {
+  estatisticasCaptacao, painelCaptacao, painelRetencao,
+} from '../../../lib/captacao-queries';
+import { formatarCentavos } from '../../../lib/financeiro';
+
+// Fase D — captação e retenção: links públicos, pré-avaliações e leads
+// para converter em cliente, régua de retenção (aniversário, sumidos,
+// inadimplentes) com texto pronto + wa.me MANUAL (regra dura: nenhum
+// disparo automático) e push interno por clique, modelos editáveis e
+// estatísticas 30/90 dias com gráficos simples.
+const user = await getAuthUser(Astro.cookies);
+if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
+  return Astro.redirect('/app', 302);
+}
+const [captacao, retencao, stats] = await Promise.all([
+  painelCaptacao(user), painelRetencao(user), estatisticasCaptacao(user),
+]);
+const cardCls = 'rounded-2xl border border-zinc-200 bg-white p-5';
+const btnCls = 'rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-sm font-bold text-zinc-800';
+const btnPrimario = 'rounded-xl bg-red-600 px-3 py-1.5 text-sm font-bold text-white';
+const fmtData = (d: string | null) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '—');
+const origem = Astro.url.origin;
+const maxNovos = Math.max(1, ...stats.serieNovosPorMes.map((m) => m.novos));
+const maxRegistros = Math.max(1, ...stats.serieFrequenciaSemanal.map((s) => s.registros));
+const statusCls: Record<string, string> = {
+  NOVO: 'bg-amber-100 text-amber-800',
+  CONVERTIDO: 'bg-emerald-100 text-emerald-800',
+  DESCARTADO: 'bg-zinc-200 text-zinc-600',
+};
+const secoesRegua = [
+  { titulo: 'Aniversariantes (hoje e próximos 7 dias)', itens: retencao.aniversariantes },
+  { titulo: 'Sumidos e em atenção (risco de churn)', itens: retencao.sumidos },
+  { titulo: 'Inadimplentes', itens: retencao.inadimplentes },
+];
+---
+<AppLayout ativo="personal_captacao" title="Captação e retenção | Academia">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">Captação e retenção</h1>
+    <p class="mt-1 text-sm text-zinc-500">Pré-avaliações, aulas experimentais, régua de mensagens manuais e estatísticas.</p>
+    <p id="msg" class="mt-2 text-sm font-semibold" role="status"></p>
+  </header>
+
+  {captacao.links && (
+    <section class={`${cardCls} mb-6`} aria-label="Links públicos">
+      <h2 class="font-bold">Links para compartilhar</h2>
+      <ul class="mt-2 space-y-1 text-sm">
+        <li>Página pública: <a class="font-bold text-red-700 underline" href={captacao.links.paginaPublica}>{origem}{captacao.links.paginaPublica}</a></li>
+        <li>Pré-avaliação (PAR-Q): <a class="font-bold text-red-700 underline" href={captacao.links.preAvaliacao}>{origem}{captacao.links.preAvaliacao}</a></li>
+      </ul>
+    </section>
+  )}
+
+  <section class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Resumo">
+    <div class={cardCls}><p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Pré-avaliações novas</p><p class="mt-1 text-2xl font-black">{captacao.totais.preNovas}</p>{captacao.totais.preComAlerta > 0 && <p class="text-xs font-bold text-red-700">{captacao.totais.preComAlerta} com alerta PAR-Q</p>}</div>
+    <div class={cardCls}><p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Aulas experimentais novas</p><p class="mt-1 text-2xl font-black">{captacao.totais.leadsNovos}</p></div>
+    <div class={cardCls}><p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Aniversários hoje</p><p class="mt-1 text-2xl font-black">{retencao.totais.aniversariantesHoje}</p></div>
+    <div class={cardCls}><p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Inadimplência</p><p class="mt-1 text-2xl font-black text-red-700">{formatarCentavos(retencao.totais.inadimplenciaCentavos)}</p><p class="text-xs text-zinc-500">{retencao.totais.inadimplentes} aluno(s)</p></div>
+  </section>
+
+  <section class={`${cardCls} mb-6`} aria-label="Pré-avaliações">
+    <h2 class="text-lg font-bold">Pré-avaliações recebidas</h2>
+    {captacao.preAvaliacoes.length === 0
+      ? <p class="mt-2 text-sm text-zinc-500">Nenhuma ainda. Compartilhe o link de pré-avaliação.</p>
+      : (
+        <ul class="mt-3 divide-y divide-zinc-100">
+          {captacao.preAvaliacoes.map((p) => (
+            <li class="py-3">
+              <p class="font-semibold">{p.nome}
+                <span class={`ml-2 rounded-full px-2 py-0.5 text-xs font-bold ${statusCls[p.status]}`}>{p.status}</span>
+                {p.parqAlerta && <span class="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-800">PAR-Q com alerta</span>}
+              </p>
+              <p class="text-xs text-zinc-500">
+                {fmtData(p.createdAt.toISOString())} · {p.telefone ?? ''} {p.email ?? ''}
+                {p.objetivo ? ` · Objetivo: ${p.objetivo}` : ''}
+              </p>
+              {p.historicoTreino && <p class="mt-1 text-sm text-zinc-700">Treino: {p.historicoTreino}</p>}
+              {p.historicoSaude && <p class="mt-1 text-sm text-zinc-700">Saúde: {p.historicoSaude}</p>}
+              {Array.isArray(p.parq) && p.parq.some(Boolean) && (
+                <p class="mt-1 text-sm text-red-800">
+                  PAR-Q "sim": {(p.parq as boolean[]).map((v, i) => (v ? PARQ_PERGUNTAS[i] : null)).filter(Boolean).join(' | ')}
+                  <span class="block text-xs text-zinc-500">Triagem, não diagnóstico: orientar avaliação médica antes de treinar forte.</span>
+                </p>
+              )}
+              <div class="mt-2 flex flex-wrap gap-2">
+                {p.status !== 'CONVERTIDO' && (
+                  <button type="button" class={btnPrimario} data-acao="converter_pre" data-id={p.id}>Converter em cliente</button>
+                )}
+                {p.clienteId && <a class={btnCls} href={`/app/personal/clientes/${p.clienteId}`}>Ver cliente</a>}
+                {p.status === 'NOVO' && (
+                  <button type="button" class={btnCls} data-acao="descartar_pre" data-id={p.id}>Descartar</button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+  </section>
+
+  <section class={`${cardCls} mb-6`} aria-label="Aulas experimentais">
+    <h2 class="text-lg font-bold">Aulas experimentais pedidas</h2>
+    {captacao.leads.length === 0
+      ? <p class="mt-2 text-sm text-zinc-500">Nenhum pedido ainda. Compartilhe a página pública da academia.</p>
+      : (
+        <ul class="mt-3 divide-y divide-zinc-100">
+          {captacao.leads.map((l) => (
+            <li class="py-3">
+              <p class="font-semibold">{l.nome}
+                <span class={`ml-2 rounded-full px-2 py-0.5 text-xs font-bold ${statusCls[l.status]}`}>{l.status}</span>
+                {l.agendaEventoId && <span class="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">Na agenda</span>}
+              </p>
+              <p class="text-xs text-zinc-500">
+                {fmtData(l.createdAt.toISOString())} · {l.telefone ?? ''} {l.email ?? ''}
+                {l.dataPreferida ? ` · Data: ${fmtData(l.dataPreferida)}` : ''}
+                {l.horarioPreferido ? ` · Horário: ${l.horarioPreferido}` : ''}
+              </p>
+              {l.mensagem && <p class="mt-1 text-sm text-zinc-700">{l.mensagem}</p>}
+              <div class="mt-2 flex flex-wrap gap-2">
+                {l.status !== 'CONVERTIDO' && (
+                  <button type="button" class={btnPrimario} data-acao="converter_lead" data-id={l.id}>Converter em cliente</button>
+                )}
+                {l.clienteId && <a class={btnCls} href={`/app/personal/clientes/${l.clienteId}`}>Ver cliente</a>}
+                {l.status === 'NOVO' && (
+                  <button type="button" class={btnCls} data-acao="descartar_lead" data-id={l.id}>Descartar</button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+  </section>
+
+  <section class="mb-6" aria-label="Régua de retenção">
+    <h2 class="text-lg font-bold">Régua de retenção</h2>
+    <p class="mt-1 text-sm text-zinc-500">
+      Texto pronto por aluno. WhatsApp é <strong>manual</strong>: você clica no link e envia — nada dispara sozinho.
+      O botão de push avisa no app do aluno (quando ele tem login).
+    </p>
+    {secoesRegua.map((secao) => (
+      <div class={`${cardCls} mt-4`}>
+        <h3 class="font-bold">{secao.titulo} <span class="text-zinc-400">({secao.itens.length})</span></h3>
+        {secao.itens.length === 0
+          ? <p class="mt-2 text-sm text-zinc-500">Ninguém nesta lista agora.</p>
+          : (
+            <ul class="mt-3 divide-y divide-zinc-100">
+              {secao.itens.map((item: any) => (
+                <li class="py-3">
+                  <p class="font-semibold">{item.nome}
+                    <span class="ml-2 text-xs font-bold text-zinc-500">{item.detalhe}</span>
+                    {item.valorCentavos != null && (
+                      <span class="ml-2 text-xs font-bold text-red-700">{formatarCentavos(item.valorCentavos)} vencido em {fmtData(item.vencimento)}</span>
+                    )}
+                  </p>
+                  <p class="mt-1 rounded-xl bg-zinc-50 border border-zinc-100 px-3 py-2 text-sm text-zinc-700">{item.texto}</p>
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    {item.whatsappLink
+                      ? <a class={btnPrimario} href={item.whatsappLink} target="_blank" rel="noopener">Enviar no WhatsApp (manual)</a>
+                      : <span class="text-xs text-zinc-500">Sem WhatsApp cadastrado</span>}
+                    {item.temLogin && (
+                      <button type="button" class={btnCls} data-push={item.clienteId} data-tipo={item.tipo}>
+                        Push no app{item.temPush ? '' : ' (sem aparelho inscrito)'}
+                      </button>
+                    )}
+                    <a class={btnCls} href={`/app/personal/clientes/${item.clienteId}`}>Ficha</a>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+      </div>
+    ))}
+  </section>
+
+  <section class={`${cardCls} mb-6`} aria-label="Modelos de mensagem">
+    <h2 class="text-lg font-bold">Modelos de mensagem</h2>
+    <p class="mt-1 text-sm text-zinc-500">
+      Variáveis: {'{nome}'}, {'{primeiro_nome}'}, {'{academia}'}, {'{valor}'}, {'{vencimento}'}, {'{dias}'}.
+    </p>
+    <div class="mt-4 space-y-4">
+      {retencao.modelos.map((m) => (
+        <div>
+          <label class="block text-sm font-semibold" for={`modelo-${m.tipo}`}>
+            {m.rotulo}{m.editado ? ' (editado)' : ' (padrão)'}
+          </label>
+          <textarea id={`modelo-${m.tipo}`} rows="3" maxlength="2000"
+            class="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm">{m.texto}</textarea>
+          <button type="button" class={`${btnCls} mt-2`} data-modelo={m.tipo}>Salvar modelo</button>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class={cardCls} aria-label="Estatísticas">
+    <h2 class="text-lg font-bold">Estatísticas</h2>
+    <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div><p class="text-xs font-bold uppercase text-zinc-500">Clientes</p><p class="text-2xl font-black">{stats.clientesTotal}</p><p class="text-xs text-zinc-500">{stats.ativos} ativos · {stats.leads} leads · {stats.inativos} inativos</p></div>
+      <div><p class="text-xs font-bold uppercase text-zinc-500">Novos</p><p class="text-2xl font-black">{stats.novos30d} <span class="text-sm text-zinc-500">/ 30d</span></p><p class="text-xs text-zinc-500">{stats.novos90d} em 90 dias</p></div>
+      <div><p class="text-xs font-bold uppercase text-zinc-500">Frequência 30d</p><p class="text-2xl font-black">{stats.frequencia.treinos30d} <span class="text-sm text-zinc-500">treinos</span></p><p class="text-xs text-zinc-500">{stats.frequencia.registros30d} registros no diário · {stats.frequencia.execucoes30d} execuções</p></div>
+      <div><p class="text-xs font-bold uppercase text-zinc-500">Retenção</p><p class="text-2xl font-black">{stats.retencao.percentualRetidos != null ? `${stats.retencao.percentualRetidos}%` : '—'}</p><p class="text-xs text-zinc-500">{stats.retencao.emDia} em dia · {stats.retencao.atencao} atenção · {stats.retencao.sumidos} sumidos</p></div>
+      <div><p class="text-xs font-bold uppercase text-zinc-500">Inadimplência</p><p class="text-2xl font-black text-red-700">{formatarCentavos(stats.inadimplencia.valorCentavos)}</p><p class="text-xs text-zinc-500">{stats.inadimplencia.quantidade} cobrança(s) vencida(s)</p></div>
+      <div><p class="text-xs font-bold uppercase text-zinc-500">Frequência 90d</p><p class="text-2xl font-black">{stats.frequencia.treinos90d} <span class="text-sm text-zinc-500">treinos</span></p><p class="text-xs text-zinc-500">{stats.frequencia.registros90d} registros no diário</p></div>
+    </div>
+
+    <h3 class="mt-6 font-bold">Novos clientes por mês</h3>
+    <div class="mt-2 flex items-end gap-2" role="img" aria-label={`Novos por mês: ${stats.serieNovosPorMes.map((m) => `${m.rotulo} ${m.novos}`).join(', ')}`}>
+      {stats.serieNovosPorMes.map((m) => (
+        <div class="flex flex-1 flex-col items-center gap-1">
+          <span class="text-xs font-bold">{m.novos}</span>
+          <div class="w-full rounded-t-lg bg-red-600" style={`height:${Math.max(4, Math.round((m.novos / maxNovos) * 96))}px`}></div>
+          <span class="text-[11px] text-zinc-500">{m.rotulo}</span>
+        </div>
+      ))}
+    </div>
+
+    <h3 class="mt-6 font-bold">Registros no diário por semana (8 semanas)</h3>
+    <div class="mt-2 flex items-end gap-2" role="img" aria-label={`Registros por semana: ${stats.serieFrequenciaSemanal.map((s) => `${s.rotulo} ${s.registros}`).join(', ')}`}>
+      {stats.serieFrequenciaSemanal.map((s) => (
+        <div class="flex flex-1 flex-col items-center gap-1">
+          <span class="text-xs font-bold">{s.registros}</span>
+          <div class="w-full rounded-t-lg bg-zinc-800" style={`height:${Math.max(4, Math.round((s.registros / maxRegistros) * 96))}px`}></div>
+          <span class="text-[11px] text-zinc-500">{s.rotulo}</span>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <script is:inline>
+    const msg = document.getElementById('msg');
+    async function post(body) {
+      const res = await fetch('/api/personal/captacao', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return { ok: res.ok, json: await res.json().catch(() => ({})) };
+    }
+    document.querySelectorAll('[data-acao]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const { ok, json } = await post({ acao: btn.dataset.acao, id: btn.dataset.id });
+        if (ok) { location.reload(); return; }
+        msg.textContent = json.error || 'Erro ao executar ação';
+        btn.disabled = false;
+      });
+    });
+    document.querySelectorAll('[data-push]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const { ok, json } = await post({
+          acao: 'push_retencao', clienteId: btn.dataset.push, tipo: btn.dataset.tipo,
+        });
+        msg.textContent = ok
+          ? (json.enviado ? 'Push enviado ao aluno.' : (json.motivo || 'Push não enviado.'))
+          : (json.error || 'Erro ao enviar push');
+        btn.disabled = false;
+      });
+    });
+    document.querySelectorAll('[data-modelo]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const tipo = btn.dataset.modelo;
+        const texto = document.getElementById(`modelo-${tipo}`).value;
+        btn.disabled = true;
+        const { ok, json } = await post({ acao: 'salvar_modelo', tipo, texto });
+        msg.textContent = ok ? 'Modelo salvo. Recarregando...' : (json.error || 'Erro ao salvar modelo');
+        if (ok) location.reload(); else btn.disabled = false;
+      });
+    });
+  </script>
+</AppLayout>

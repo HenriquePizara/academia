@@ -23,7 +23,10 @@ const PUBLIC_API_PATHS = ['/api/auth/login', '/api/auth/register'];
 const PUBLIC_PREFIXES = ['/api/auth/login', '/api/auth/register', '/loja/', '/api/loja/',
   // Fase 7 integração de leitura: sem sessão, autenticação é a chave
   // de API do tenant (hash no banco) conferida dentro do handler.
-  '/api/integracao/'];
+  '/api/integracao/',
+  // Fase D captação: página pública e pré-avaliação por slug (sem
+  // login; tenant resolvido pelo slug, rate limit + anti-spam na API).
+  '/a/', '/pre-avaliacao/', '/api/publico/'];
 
 
 // Headers de segurança (QA médios 18/12/2026) em TODAS as respostas,

@@ -1010,6 +1010,9 @@ export const notificacaoTipoEnum = pgEnum('notificacao_tipo', [
   'MENSAGEM', 'AGENDA', 'FEED_POST', 'FEED_COMENTARIO', 'PRESENCA',
   // Fase C: registro do aluno, orientação/meta nova e lembrete de retorno.
   'ADESAO',
+  // Fase D: pré-avaliação/lead público novo (treinador) e régua de
+  // retenção (aluno, manual pelo painel — WhatsApp nunca automático).
+  'CAPTACAO', 'RETENCAO',
 ]);
 
 export const agendaEventos = pgTable(
@@ -1665,3 +1668,71 @@ export const metaChecks = pgTable(
 
 export type Meta = typeof metas.$inferSelect;
 export type MetaCheck = typeof metaChecks.$inferSelect;
+
+// Fase D (WebDiet — captação e retenção) — pré-avaliação pública por
+// link (questionário + PAR-Q de triagem, sem login) e leads públicos da
+// página da academia (aula experimental). Nasce NOVO no painel do
+// treinador; converter cria/vincula o cliente do CRM (clientes) e marca
+// CONVERTIDO — nunca cria login sozinho. Toda tabela carrega academiaId
+// (slug resolve o tenant na entrada pública; isolamento nas queries em
+// captacao-queries.ts). PAR-Q é triagem, não diagnóstico: parqAlerta só
+// sinaliza "algum sim" para o treinador orientar avaliação médica.
+export const captacaoStatusEnum = pgEnum('captacao_status', [
+  'NOVO', 'CONVERTIDO', 'DESCARTADO',
+]);
+
+export const preAvaliacoes = pgTable(
+  'pre_avaliacoes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    clienteId: uuid('cliente_id').references(() => clientes.id, { onDelete: 'set null' }),
+    nome: varchar('nome', { length: 255 }).notNull(),
+    email: varchar('email', { length: 255 }),
+    telefone: varchar('telefone', { length: 32 }),
+    objetivo: varchar('objetivo', { length: 120 }),
+    historicoTreino: text('historico_treino'),
+    historicoSaude: text('historico_saude'),
+    // Respostas do PAR-Q: boolean[7] na ordem de PARQ_PERGUNTAS.
+    parq: jsonb('parq').notNull().default([]),
+    parqAlerta: boolean('parq_alerta').notNull().default(false),
+    status: captacaoStatusEnum('status').notNull().default('NOVO'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('pre_avaliacoes_academia_idx').on(t.academiaId),
+    index('pre_avaliacoes_status_idx').on(t.status),
+    index('pre_avaliacoes_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export const leadsPublicos = pgTable(
+  'leads_publicos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    clienteId: uuid('cliente_id').references(() => clientes.id, { onDelete: 'set null' }),
+    // Agendamento interno criado quando veio data preferida (agenda da
+    // Fase 5); sem data, fica só o horário preferido registrado no lead.
+    agendaEventoId: uuid('agenda_evento_id').references(() => agendaEventos.id, { onDelete: 'set null' }),
+    tipo: varchar('tipo', { length: 32 }).notNull().default('AULA_EXPERIMENTAL'),
+    nome: varchar('nome', { length: 255 }).notNull(),
+    email: varchar('email', { length: 255 }),
+    telefone: varchar('telefone', { length: 32 }),
+    horarioPreferido: varchar('horario_preferido', { length: 80 }),
+    dataPreferida: date('data_preferida'),
+    mensagem: text('mensagem'),
+    status: captacaoStatusEnum('status').notNull().default('NOVO'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('leads_publicos_academia_idx').on(t.academiaId),
+    index('leads_publicos_status_idx').on(t.status),
+    index('leads_publicos_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export type PreAvaliacao = typeof preAvaliacoes.$inferSelect;
+export type LeadPublico = typeof leadsPublicos.$inferSelect;

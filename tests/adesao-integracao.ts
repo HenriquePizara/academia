@@ -39,7 +39,7 @@ const colunas = await sql`
 check('diario ganhou 5 colunas da Fase C', colunas.length === 5);
 const [totalTabelas] = await sql`
   select count(*)::int c from information_schema.tables where table_schema = 'public'`;
-check('66 tabelas no total', totalTabelas.c === 66);
+check('68 tabelas no total', totalTabelas.c === 68);
 
 const hojeISO = new Date().toISOString().slice(0, 10);
 const dia = (offset: number) => {

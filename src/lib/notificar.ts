@@ -7,7 +7,7 @@ import { enviarPushParaUsuario } from './push-queries';
 
 export type NotificacaoTipo =
   | 'MENSAGEM' | 'AGENDA' | 'FEED_POST' | 'FEED_COMENTARIO' | 'PRESENCA'
-  | 'ADESAO';
+  | 'ADESAO' | 'CAPTACAO' | 'RETENCAO';
 
 export async function notificar(
   academiaId: string,

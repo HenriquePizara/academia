@@ -144,6 +144,8 @@ export const RATE_LIMITS = {
   loginIp: { limit: 100, windowMs: 15 * 60_000 },
   registro: { limit: 10, windowMs: 60 * 60_000 },
   checkout: { limit: 30, windowMs: 60 * 60_000 },
+  /** Fase D: formulários públicos (pré-avaliação/aula experimental) por IP+slug. */
+  publico: { limit: 10, windowMs: 60 * 60_000 },
 } as const;
 
 export function normalizarIp(clientAddress: string | undefined | null): string {
@@ -167,6 +169,10 @@ export function chaveRegistro(ip: string): string {
 
 export function chaveCheckout(ip: string): string {
   return `checkout:ip:${ip}`;
+}
+
+export function chavePublico(ip: string, slug: string, tipo: string): string {
+  return `publico:${tipo}:${ip}:${slug.slice(0, 100)}`;
 }
 
 /** 429 genérico em pt-BR, sem vazar se o e-mail existe ou qual regra pegou. */

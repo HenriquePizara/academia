@@ -1,0 +1,126 @@
+---
+import '../../styles/global.css';
+import { formatarReais } from '../../lib/comercial';
+import { getPaginaPublica } from '../../lib/captacao-queries';
+
+// Fase D — página pública da academia por slug (sem login): apresentação,
+// planos ativos do tenant e aula experimental (gera lead + agendamento
+// interno quando vem data). Nenhum dado de aluno é exibido.
+const { slug } = Astro.params;
+const pagina = slug ? await getPaginaPublica(slug) : null;
+if (!pagina) return new Response('Academia não encontrada', { status: 404 });
+const { academia, produtos } = pagina;
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+const labelCls = 'block text-sm font-semibold text-zinc-800';
+---
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{academia.nome} — planos e aula experimental</title>
+  <meta name="description" content={`Conheça a ${academia.nome}, veja os planos e agende uma aula experimental gratuita.`} />
+</head>
+<body class="tema-claro bg-zinc-50 text-zinc-900 antialiased min-h-screen">
+  <main class="mx-auto max-w-[880px] px-4 py-10">
+    <header class="flex items-center gap-4">
+      {academia.logoUrl
+        ? <img src={academia.logoUrl} alt="" class="h-16 w-16 rounded-2xl object-cover" />
+        : <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand text-3xl font-black text-white">{academia.nome.charAt(0)}</span>}
+      <div>
+        <h1 class="text-3xl font-bold tracking-tight">{academia.nome}</h1>
+        <p class="mt-1 text-sm text-zinc-500">Treino acompanhado, plano alimentar e evolução no app. Comece com uma aula experimental.</p>
+      </div>
+    </header>
+
+    <section aria-label="Planos" class="mt-10">
+      <h2 class="text-xl font-bold">Planos</h2>
+      <div class="mt-4 grid gap-4 sm:grid-cols-2">
+        {produtos.map((p) => (
+          <article class="rounded-2xl border border-zinc-200 bg-white p-5">
+            <h3 class="font-bold">{p.nome}</h3>
+            {p.descricao && <p class="mt-1 text-sm text-zinc-500">{p.descricao}</p>}
+            <p class="mt-2 text-sm text-zinc-600">{p.duracaoDias} dias de acesso{p.recorrente ? ' · recorrente' : ''}</p>
+            <p class="mt-1 text-2xl font-bold text-red-700">{formatarReais(p.precoCentavos)}</p>
+            <a href={`/loja/${academia.slug}`} class="mt-4 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white">Quero este plano</a>
+          </article>
+        ))}
+        {produtos.length === 0 && <p class="text-sm text-zinc-500">Planos em breve. Agende a aula experimental e fale com a gente.</p>}
+      </div>
+    </section>
+
+    <section aria-label="Aula experimental" class="mt-10 rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6">
+      <h2 class="text-xl font-bold">Agende sua aula experimental</h2>
+      <p class="mt-1 text-sm text-zinc-500">Sem compromisso: a academia confirma o melhor horário com você.</p>
+      <form id="experimental" class="mt-5 space-y-4">
+        <div>
+          <label class={labelCls} for="nome">Seu nome</label>
+          <input id="nome" name="nome" required minlength="2" maxlength="255" autocomplete="name" class={inputCls} />
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class={labelCls} for="telefone">WhatsApp (com DDD)</label>
+            <input id="telefone" name="telefone" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999" class={inputCls} />
+          </div>
+          <div>
+            <label class={labelCls} for="email">E-mail</label>
+            <input id="email" name="email" type="email" autocomplete="email" class={inputCls} />
+          </div>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class={labelCls} for="dataPreferida">Data que prefere (opcional)</label>
+            <input id="dataPreferida" name="dataPreferida" type="date" class={inputCls} />
+          </div>
+          <div>
+            <label class={labelCls} for="horarioPreferido">Horário preferido</label>
+            <select id="horarioPreferido" name="horarioPreferido" class={inputCls}>
+              <option value="">Qualquer horário</option>
+              <option>Manhã (6h–10h)</option>
+              <option>Almoço (11h–14h)</option>
+              <option>Tarde (14h–18h)</option>
+              <option>Noite (18h–22h)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class={labelCls} for="mensagem">Mensagem (opcional)</label>
+          <textarea id="mensagem" name="mensagem" maxlength="1000" rows="3" class={inputCls}></textarea>
+        </div>
+        {/* Honeypot anti-spam: humano não vê nem preenche. */}
+        <div class="hidden" aria-hidden="true">
+          <label>Site<input name="site" tabindex="-1" autocomplete="off" /></label>
+        </div>
+        <button class="rounded-xl bg-red-600 px-6 py-3 text-sm font-bold text-white">Pedir aula experimental</button>
+        <p id="msg" class="text-sm font-semibold" role="status"></p>
+      </form>
+      <p class="mt-4 text-sm text-zinc-500">
+        Prefere responder antes um questionário rápido?
+        <a href={`/pre-avaliacao/${academia.slug}`} class="font-bold text-red-700 underline">Fazer a pré-avaliação</a>
+      </p>
+    </section>
+  </main>
+  <script is:inline define:vars={{ slug: academia.slug }}>
+    const abertoEm = Date.now();
+    document.getElementById('experimental').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const msg = document.getElementById('msg');
+      msg.textContent = 'Enviando...';
+      const res = await fetch('/api/publico/aula-experimental', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug, nome: f.get('nome'), telefone: f.get('telefone') || undefined,
+          email: f.get('email') || undefined,
+          dataPreferida: f.get('dataPreferida') || undefined,
+          horarioPreferido: f.get('horarioPreferido') || undefined,
+          mensagem: f.get('mensagem') || undefined,
+          site: f.get('site') || '', formularioAbertoEm: abertoEm,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      msg.textContent = res.ok ? json.mensagem : (json.error || 'Não foi possível enviar. Tente de novo.');
+      if (res.ok) e.target.reset();
+    });
+  </script>
+</body>
+</html>

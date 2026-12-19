@@ -99,6 +99,13 @@
       "when": 1797705740885,
       "tag": "0013_fasec_adesao",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797707445517,
+      "tag": "0014_fased_captacao",
+      "breakpoints": true
     }
   ]
 }

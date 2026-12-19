@@ -21,6 +21,7 @@ interface Props {
     | 'personal_produtos'
     | 'personal_clientes'
     | 'personal_adesao'
+  | 'personal_captacao'
     | 'personal_biblioteca'
     | 'personal_comunicacao'
     | 'personal_financeiro'
@@ -55,6 +56,7 @@ const abasPersonal = [
   { id: 'personal_produtos', label: 'Produtos', href: '/app/personal/produtos' },
   { id: 'personal_clientes', label: 'Clientes', href: '/app/personal/clientes' },
   { id: 'personal_adesao', label: 'Adesão', href: '/app/personal/adesao' },
+  { id: 'personal_captacao', label: 'Captação', href: '/app/personal/captacao' },
   { id: 'personal_biblioteca', label: 'Biblioteca', href: '/app/personal/biblioteca' },
   { id: 'personal_comunicacao', label: 'Comunicação', href: '/app/personal/comunicacao' },
   { id: 'personal_financeiro', label: 'Finanças', href: '/app/personal/financeiro' },
@@ -75,6 +77,7 @@ const icones: Record<string, string> = {
   prescricao: 'M12 3v3m0 12v3M5.6 5.6l2.2 2.2m8.4 8.4 2.2 2.2M3 12h3m12 0h3M5.6 18.4l2.2-2.2m8.4-8.4 2.2-2.2',
   adesao: 'M20 6 9 17l-5-5',
   personal_adesao: 'M20 6 9 17l-5-5',
+  personal_captacao: 'M12 21s-7-4.6-9.3-9A5.4 5.4 0 0 1 12 6.5 5.4 5.4 0 0 1 21.3 12C19 16.4 12 21 12 21Z',
   personal_alunos: 'M16 19a4 4 0 0 0-8 0M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z',
   personal_novo: 'M12 5v14M5 12h14',
   personal_exercicios: 'M4 6h16M4 12h16M4 18h10',
