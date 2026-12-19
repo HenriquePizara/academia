@@ -1,0 +1,349 @@
+---
+// Fase A — seções da ficha única (saúde → histórico), compartilhadas entre
+// a ficha do treinador (/app/personal/clientes/[id]) e a do aluno
+// (/app/ficha, somente leitura). Notas internas só aparecem quando
+// visao='treinador' — e a query nem as entrega ao aluno.
+import { formatarCentavos } from '../lib/financeiro';
+import { formatarDataBR } from '../lib/ficha';
+import { variacao } from '../lib/prescricao';
+
+interface Props { ficha: any; visao: 'treinador' | 'aluno' }
+const { ficha, visao } = Astro.props;
+const treinador = visao === 'treinador';
+const p = ficha.prescricao;
+const respostas = (ficha.anamnese?.respostas ?? null) as Record<string, string> | null;
+const fotos = (p?.arquivos ?? []).filter((a: any) => a.tipo === 'FOTO');
+const exames = (p?.arquivos ?? []).filter((a: any) => a.tipo === 'EXAME');
+const card = 'rounded-2xl border border-zinc-200 bg-white p-5';
+const vazio = 'rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-500';
+const chip = 'inline-flex items-center rounded-full border border-zinc-300 px-3 py-1 text-xs font-semibold text-zinc-700';
+---
+<nav aria-label="Seções da ficha" class="mb-6 flex gap-2 overflow-x-auto pb-1">
+  {['Saúde', 'Treino', 'Dieta e cardio', 'Evolução', 'Arquivos', 'Financeiro', 'Acompanhamento', 'Histórico'].map((s) => (
+    <a href={`#ficha-${s.toLowerCase().replaceAll(' ', '-')}`} class={`${chip} shrink-0 hover:bg-zinc-100`}>{s}</a>
+  ))}
+</nav>
+
+{ficha.alertas.length > 0 && (
+  <section aria-label="Alertas da ficha" class="mb-6 space-y-2">
+    {ficha.alertas.map((a: any) => (
+      <p class:list={['rounded-xl border px-4 py-3 text-sm font-medium',
+        a.nivel === 'atencao' ? 'border-red-200 bg-red-50 text-red-800' : 'border-amber-200 bg-amber-50 text-amber-800']}>
+        {a.texto}
+      </p>
+    ))}
+  </section>
+)}
+
+<section id="ficha-saúde" class={`${card} mb-6 scroll-mt-24`}>
+  <h2 class="font-bold text-lg">Saúde — anamnese</h2>
+  {!ficha.login && !ficha.cliente?.userId ? (
+    <p class={`${vazio} mt-3`}>Aluno sem login vinculado: a anamnese é preenchida pelo aluno no acesso dele. Vincule um login ao cadastro para ela aparecer aqui.</p>
+  ) : respostas ? (
+    <>
+      <dl class="mt-3 grid gap-3 sm:grid-cols-2">
+        {Object.entries(respostas).map(([pergunta, resposta]) => (
+          <div class="rounded-xl bg-zinc-50 p-3">
+            <dt class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">{pergunta}</dt>
+            <dd class="mt-1 text-sm text-zinc-800">{resposta || 'Não informado'}</dd>
+          </div>
+        ))}
+      </dl>
+      <p class="mt-3 text-xs text-zinc-500">Atualizada em {formatarDataBR(ficha.anamnese.updatedAt)}.</p>
+    </>
+  ) : (
+    <p class={`${vazio} mt-3`}>Anamnese ainda não preenchida pelo aluno.{treinador && ' Oriente o aluno a preencher em Minha ficha/Anamnese.'}</p>
+  )}
+</section>
+
+<section id="ficha-treino" class={`${card} mb-6 scroll-mt-24`}>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="font-bold text-lg">Treino vigente</h2>
+    {treinador && ficha.login && (
+      <a href={`/app/personal/treino/novo?alunoId=${ficha.login.id}`} class="text-sm font-bold text-red-700 underline">+ Novo treino</a>
+    )}
+  </div>
+  {!ficha.login && !ficha.cliente?.userId ? (
+    <p class={`${vazio} mt-3`}>Sem login vinculado não há treino prescrito (treinos são ligados ao acesso do aluno).</p>
+  ) : ficha.treinoVigente ? (
+    <>
+      <h3 class="mt-3 font-bold">{ficha.treinoVigente.nome}</h3>
+      {ficha.treinoVigente.observacoes && <p class="text-sm text-zinc-500">{ficha.treinoVigente.observacoes}</p>}
+      <p class="mt-1 text-xs text-zinc-500">
+        Prescrito em {formatarDataBR(ficha.treinoVigente.createdAt)} · {ficha.treinos.length} treino(s) no total ·
+        frequência: {ficha.frequencia.ultimos7Dias} sessão(ões) em 7 dias, {ficha.frequencia.ultimos30Dias} em 30 dias ·
+        última sessão {formatarDataBR(ficha.frequencia.ultimaSessao)}
+      </p>
+      {ficha.treinoVigente.exercicios.length > 0 ? (
+        <ul class="mt-3 divide-y divide-zinc-100">
+          {ficha.treinoVigente.exercicios.map((e: any) => (
+            <li class="flex flex-wrap items-baseline justify-between gap-2 py-2 text-sm">
+              <span class="font-semibold">{e.nome} <span class="font-normal text-zinc-500">({e.grupoMuscular})</span></span>
+              <span class="text-zinc-600">{e.series}×{e.repeticoes ?? '—'}{e.carga ? ` · ${Number(e.carga).toLocaleString('pt-BR')} kg` : ''}{e.descansoSegundos ? ` · descanso ${e.descansoSegundos}s` : ''}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p class={`${vazio} mt-3`}>Treino sem exercícios cadastrados.</p>}
+      {ficha.execucoes.length > 0 && (
+        <>
+          <h3 class="mt-4 font-bold text-sm">Últimas execuções</h3>
+          <ul class="mt-2 space-y-1 text-sm">
+            {ficha.execucoes.slice(0, 8).map((e: any) => (
+              <li class="flex flex-wrap gap-x-3">
+                <span class="font-semibold">{formatarDataBR(e.dataExecucao)}</span>
+                <span>{e.treinoNome}</span>
+                <span class={e.concluido ? 'font-semibold text-emerald-700' : 'text-zinc-500'}>{e.concluido ? 'Concluído' : 'Parcial'}</span>
+                {e.cargaReal && <span class="text-zinc-500">{Number(e.cargaReal).toLocaleString('pt-BR')} kg</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  ) : (
+    <p class={`${vazio} mt-3`}>Nenhum treino prescrito ainda.</p>
+  )}
+</section>
+
+<section id="ficha-dieta-e-cardio" class={`${card} mb-6 scroll-mt-24`}>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="font-bold text-lg">Dieta e cardio ativos</h2>
+    {treinador && ficha.cliente && (
+      <a href={`/app/personal/clientes/${ficha.cliente.id}/prescricao`} class="text-sm font-bold text-red-700 underline">Editar prescrição →</a>
+    )}
+  </div>
+  {!p ? (
+    <p class={`${vazio} mt-3`}>Dieta e cardio ficam no cadastro do cliente; sem esse vínculo, nada para mostrar aqui.</p>
+  ) : (
+    <div class="mt-3 grid gap-6 lg:grid-cols-2">
+      <div>
+        <h3 class="font-bold text-sm">Plano alimentar</h3>
+        {ficha.dietaVigente ? (
+          <>
+            <p class="mt-1 font-semibold">{ficha.dietaVigente.titulo}
+              {ficha.dietaVigente.kcalMeta && <span class="font-normal text-zinc-500"> · meta {ficha.dietaVigente.kcalMeta} kcal</span>}
+            </p>
+            {ficha.dietaVigente.objetivo && <p class="text-sm text-zinc-500">{ficha.dietaVigente.objetivo}</p>}
+            <p class="text-xs text-zinc-500">Total do plano: {Math.round(ficha.dietaVigente.macros.kcal)} kcal · P {ficha.dietaVigente.macros.proteinaG}g · C {ficha.dietaVigente.macros.carboG}g · G {ficha.dietaVigente.macros.gorduraG}g</p>
+            <ul class="mt-2 space-y-2 text-sm">
+              {ficha.dietaVigente.refeicoes.map((r: any) => (
+                <li class="rounded-xl bg-zinc-50 p-3">
+                  <span class="font-semibold">{r.horario ? `${r.horario} · ` : ''}{r.nome}</span>
+                  <span class="block text-zinc-600">{r.itens.map((i: any) => `${i.alimentoNome} ×${Number(i.quantidade).toLocaleString('pt-BR')}`).join(', ') || 'Sem itens'}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : <p class={`${vazio} mt-2`}>Sem plano alimentar ativo.</p>}
+      </div>
+      <div>
+        <h3 class="font-bold text-sm">Cardio</h3>
+        {ficha.cardioVigente ? (
+          <div class="mt-1 text-sm">
+            <p class="font-semibold">{ficha.cardioVigente.titulo}</p>
+            <p class="text-zinc-600">
+              {ficha.cardioVigente.modalidade}
+              {ficha.cardioVigente.frequenciaSemana && ` · ${ficha.cardioVigente.frequenciaSemana}×/semana`}
+              {ficha.cardioVigente.duracaoMin && ` · ${ficha.cardioVigente.duracaoMin} min`}
+              {ficha.cardioVigente.intensidade && ` · ${ficha.cardioVigente.intensidade}`}
+            </p>
+            {ficha.cardioVigente.observacoes && <p class="text-zinc-500">{ficha.cardioVigente.observacoes}</p>}
+          </div>
+        ) : <p class={`${vazio} mt-2`}>Sem plano de cardio ativo.</p>}
+      </div>
+    </div>
+  )}
+</section>
+
+<section id="ficha-evolução" class={`${card} mb-6 scroll-mt-24`}>
+  <h2 class="font-bold text-lg">Evolução — avaliações e fotos</h2>
+  {!p || p.avaliacoes.length === 0 ? (
+    <p class={`${vazio} mt-3`}>Nenhuma avaliação física registrada.</p>
+  ) : (
+    <ul class="mt-3 divide-y divide-zinc-100">
+      {p.avaliacoes.map((a: any, i: number) => {
+        const anterior = p.avaliacoes[i + 1];
+        const varPeso = anterior ? variacao(a.pesoKg, anterior.pesoKg) : null;
+        return (
+          <li class="py-2.5 text-sm">
+            <span class="font-bold">{formatarDataBR(a.data)}</span>
+            {a.pesoKg && <span> · {Number(a.pesoKg).toLocaleString('pt-BR')} kg</span>}
+            {varPeso !== null && <span class={varPeso <= 0 ? 'font-semibold text-emerald-700' : 'font-semibold text-red-700'}> ({varPeso > 0 ? '+' : ''}{varPeso.toLocaleString('pt-BR')} kg)</span>}
+            {a.imc && <span class="text-zinc-600"> · IMC {a.imc}</span>}
+            {a.gorduraPct && <span class="text-zinc-600"> · gordura {Number(a.gorduraPct).toLocaleString('pt-BR')}%</span>}
+            {a.cinturaCm && <span class="text-zinc-600"> · cintura {Number(a.cinturaCm).toLocaleString('pt-BR')} cm</span>}
+            {a.observacoes && <span class="block text-zinc-500">{a.observacoes}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  )}
+  {fotos.length > 0 && (
+    <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {fotos.map((f: any) => (
+        <figure>
+          <img src={f.url} alt={f.titulo} loading="lazy" class="aspect-[3/4] w-full rounded-xl object-cover" />
+          <figcaption class="mt-1 text-xs text-zinc-500">{f.titulo} · {formatarDataBR(f.data ?? f.createdAt)}</figcaption>
+        </figure>
+      ))}
+    </div>
+  )}
+</section>
+
+<section id="ficha-arquivos" class={`${card} mb-6 scroll-mt-24`}>
+  <h2 class="font-bold text-lg">Arquivos e exames</h2>
+  {!p || p.arquivos.length === 0 ? (
+    <p class={`${vazio} mt-3`}>Nenhum arquivo ou exame registrado (por URL).</p>
+  ) : (
+    <ul class="mt-3 space-y-2 text-sm">
+      {[...exames, ...fotos].map((a: any) => (
+        <li class="flex flex-wrap items-center gap-2">
+          <span class={chip}>{a.tipo === 'FOTO' ? 'Foto' : 'Exame'}</span>
+          <a href={a.url} target="_blank" rel="noopener" class="font-semibold text-red-700 underline">{a.titulo}</a>
+          <span class="text-zinc-500">{formatarDataBR(a.data ?? a.createdAt)}</span>
+          {a.observacoes && <span class="text-zinc-500">· {a.observacoes}</span>}
+        </li>
+      ))}
+    </ul>
+  )}
+</section>
+
+<section id="ficha-financeiro" class={`${card} mb-6 scroll-mt-24`}>
+  <h2 class="font-bold text-lg">Financeiro{treinador ? ' do aluno' : ''}</h2>
+  {!ficha.podeFinanceiro ? (
+    <p class={`${vazio} mt-3`}>Sem permissão de financeiro nesta academia — peça ao admin para liberar.</p>
+  ) : ficha.financeiro.transacoes.length === 0 && ficha.financeiro.pedidos.length === 0 ? (
+    <p class={`${vazio} mt-3`}>Nenhuma cobrança ou pedido registrado.</p>
+  ) : (
+    <>
+      {ficha.financeiro.vencidas > 0 && (
+        <p class="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">
+          {ficha.financeiro.vencidas} cobrança(s) vencida(s) em aberto.
+        </p>
+      )}
+      {ficha.financeiro.transacoes.length > 0 && (
+        <ul class="mt-3 divide-y divide-zinc-100 text-sm">
+          {ficha.financeiro.transacoes.map((t: any) => (
+            <li class="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
+              <span>
+                <span class="font-semibold">{t.descricao}</span>
+                <span class="block text-xs text-zinc-500">
+                  {t.origem === 'MENSALIDADE' ? 'Mensalidade' : t.categoria}
+                  {t.vencimento && ` · vence ${formatarDataBR(t.vencimento)}`}
+                  {t.pagoEm && ` · pago em ${formatarDataBR(t.pagoEm)}`}
+                </span>
+              </span>
+              <span class="text-right">
+                <span class="font-bold">{formatarCentavos(t.valorCentavos)}</span>
+                <span class:list={['block text-xs font-semibold', t.inadimplente ? 'text-red-700' : 'text-zinc-500']}>
+                  {t.inadimplente ? 'Vencida' : t.status}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {ficha.financeiro.pedidos.length > 0 && (
+        <>
+          <h3 class="mt-4 font-bold text-sm">Pedidos</h3>
+          <ul class="mt-2 space-y-1.5 text-sm">
+            {ficha.financeiro.pedidos.map((ped: any) => (
+              <li class="flex flex-wrap justify-between gap-2">
+                <span>{ped.produtoNome} <span class="text-zinc-500">· {formatarDataBR(ped.createdAt)}</span></span>
+                <span><strong>{formatarCentavos(ped.valorCentavos)}</strong> <span class="text-zinc-500">{ped.status}</span></span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  )}
+</section>
+
+<section id="ficha-acompanhamento" class={`${card} mb-6 scroll-mt-24`}>
+  <h2 class="font-bold text-lg">Acompanhamento</h2>
+  {!p ? (
+    <p class={`${vazio} mt-3`}>Feedbacks e diário ficam no cadastro do cliente.</p>
+  ) : (
+    <div class="mt-3 grid gap-6 lg:grid-cols-2">
+      <div>
+        <h3 class="font-bold text-sm">Feedbacks</h3>
+        {p.feedbacks.length === 0 ? <p class={`${vazio} mt-2`}>Nenhum feedback.</p> : (
+          <ul class="mt-2 space-y-2 text-sm">
+            {p.feedbacks.slice(0, 6).map((f: any) => (
+              <li class="rounded-xl bg-zinc-50 p-3">
+                <span class="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                  {f.autorTipo === 'aluno' ? 'Aluno' : 'Treinador'} · {formatarDataBR(f.createdAt)}{f.nota ? ` · nota ${f.nota}` : ''}
+                </span>
+                <span class="block">{f.texto}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <h3 class="mt-4 font-bold text-sm">Diário</h3>
+        {p.diario.length === 0 ? <p class={`${vazio} mt-2`}>Nenhum registro no diário.</p> : (
+          <ul class="mt-2 space-y-1.5 text-sm">
+            {p.diario.slice(0, 6).map((d: any) => (
+              <li><strong>{formatarDataBR(d.data)}</strong>
+                {d.humor && <span class="text-zinc-600"> · humor {d.humor}/5</span>}
+                {d.sonoHoras && <span class="text-zinc-600"> · sono {Number(d.sonoHoras).toLocaleString('pt-BR')}h</span>}
+                {d.texto && <span class="block text-zinc-600">{d.texto}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div>
+        {treinador && (
+          <>
+            <h3 class="font-bold text-sm">Notas internas (só treinador)</h3>
+            {ficha.notas.length === 0 ? <p class={`${vazio} mt-2`}>Nenhuma nota interna.</p> : (
+              <ul class="mt-2 space-y-2 text-sm">
+                {ficha.notas.map((n: any) => (
+                  <li class="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                    {n.titulo && <strong class="block">{n.titulo}</strong>}
+                    {n.texto}
+                    <span class="block text-xs text-zinc-500">{formatarDataBR(n.createdAt)}{n.fixada ? ' · fixada' : ''}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+        {(ficha.grupos.length > 0 || ficha.desafios.length > 0 || ficha.nps.length > 0) && (
+          <>
+            <h3 class="mt-4 font-bold text-sm">Grupos, desafios e NPS</h3>
+            <ul class="mt-2 space-y-1.5 text-sm">
+              {ficha.grupos.map((g: any) => <li>Grupo: <strong>{g.nome}</strong></li>)}
+              {ficha.desafios.map((d: any) => (
+                <li>Desafio: <strong>{d.titulo}</strong> <span class="text-zinc-500">progresso {Number(d.progresso).toLocaleString('pt-BR')}{d.unidade ? ` ${d.unidade}` : ''}</span></li>
+              ))}
+              {ficha.nps.map((n: any) => (
+                <li>NPS <strong>{n.nota}/10</strong> <span class="text-zinc-500">{n.pesquisaTitulo} · {formatarDataBR(n.createdAt)}</span>
+                  {n.comentario && <span class="block text-zinc-600">{n.comentario}</span>}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </div>
+  )}
+</section>
+
+<section id="ficha-histórico" class={`${card} scroll-mt-24`}>
+  <h2 class="font-bold text-lg">Histórico</h2>
+  {ficha.timeline.length === 0 ? (
+    <p class={`${vazio} mt-3`}>Nenhum evento registrado ainda.</p>
+  ) : (
+    <ol class="mt-3 space-y-0">
+      {ficha.timeline.map((e: any) => (
+        <li class="relative border-l-2 border-zinc-200 pb-4 pl-5 last:pb-0">
+          <span class="absolute -left-[5px] top-1.5 h-2 w-2 rounded-full bg-brand" aria-hidden="true"></span>
+          <span class="text-xs font-bold uppercase tracking-wider text-zinc-500">{formatarDataBR(e.data)}</span>
+          <span class="block text-sm font-semibold">{e.titulo}</span>
+          {e.detalhe && <span class="block text-sm text-zinc-500">{e.detalhe}</span>}
+        </li>
+      ))}
+    </ol>
+  )}
+</section>

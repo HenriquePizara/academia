@@ -1,0 +1,52 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import FichaSecoes from '../../components/FichaSecoes.astro';
+import { getAuthUser } from '../../lib/auth';
+import { idadeEm } from '../../lib/clientes';
+import { getFichaAluno } from '../../lib/ficha-queries';
+import { formatarTelefone } from '../../lib/telefone';
+
+// Fase A: ficha do próprio aluno, somente leitura. Resolve pelo login —
+// nunca recebe id, nunca mostra notas internas nem dados de terceiros.
+const user = await getAuthUser(Astro.cookies);
+if (!user) return Astro.redirect('/login', 302);
+if (user.role !== 'aluno') return Astro.redirect('/app/personal/clientes', 302);
+
+const ficha = await getFichaAluno(user);
+if (!ficha) return Astro.redirect('/app', 302);
+const cliente = ficha.cliente;
+const nome = cliente?.nome ?? ficha.login?.nome ?? user.nome;
+const foto = cliente?.fotoUrl ?? ficha.login?.avatarUrl ?? null;
+const idade = cliente
+  ? idadeEm(cliente.dataNascimento, new Date().toISOString().slice(0, 10))
+  : null;
+---
+<AppLayout ativo="ficha" title="Minha ficha | Academia">
+  <header class="mb-8">
+    <div class="flex items-center gap-4">
+      {foto
+        ? <img src={foto} alt={`Foto de ${nome}`} class="h-16 w-16 rounded-full object-cover" />
+        : <span class="flex h-16 w-16 items-center justify-center rounded-full bg-brand text-2xl font-black text-white">{nome.charAt(0)}</span>}
+      <div>
+        <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">{nome}</h1>
+        <p class="mt-1 text-sm text-zinc-500">
+          Minha ficha
+          {(cliente?.email ?? ficha.login?.email) && ` · ${cliente?.email ?? ficha.login?.email}`}
+          {(cliente?.telefone ?? ficha.login?.telefone) && ` · ${formatarTelefone(cliente?.telefone ?? ficha.login?.telefone)}`}
+          {idade !== null && ` · ${idade} anos`}
+          {cliente?.alturaCm && ` · ${cliente.alturaCm} cm`}
+        </p>
+        {ficha.personalNome && (
+          <p class="mt-1 text-sm text-zinc-500">Personal responsável: {ficha.personalNome}</p>
+        )}
+      </div>
+    </div>
+    {ficha.semCadastroCrm && (
+      <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+        Seu cadastro completo ainda não foi vinculado pela academia — aqui você já vê sua anamnese, treino e pedidos.
+      </p>
+    )}
+  </header>
+
+  <FichaSecoes ficha={ficha} visao="aluno" />
+</AppLayout>

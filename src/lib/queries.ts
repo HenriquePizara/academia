@@ -358,7 +358,7 @@ export async function listarAlunosDoPersonal(
 
   const alunoIds = alunos.map((a) => a.id);
 
-  const [anamnesesRows, treinosRows, execucoesRows] = await Promise.all([
+  const [anamnesesRows, treinosRows, execucoesRows, clientesRows] = await Promise.all([
     db
       .select({ alunoId: schema.anamneses.alunoId, updatedAt: schema.anamneses.updatedAt })
       .from(schema.anamneses)
@@ -395,8 +395,19 @@ export async function listarAlunosDoPersonal(
         ),
       )
       .orderBy(desc(schema.execucoes.dataExecucao)),
+    // Fase A: cadastro CRM vinculado (ficha única) de cada aluno, se houver.
+    db
+      .select({ id: schema.clientes.id, userId: schema.clientes.userId })
+      .from(schema.clientes)
+      .where(
+        and(
+          inArray(schema.clientes.userId, alunoIds),
+          eq(schema.clientes.academiaId, academiaId),
+        ),
+      ),
   ]);
 
+  const clientePorAluno = new Map(clientesRows.map((c) => [c.userId, c.id]));
   const anamnesesSet = new Map(anamnesesRows.map((a) => [a.alunoId, a.updatedAt]));
 
   return alunos.map((a) => {
@@ -404,6 +415,7 @@ export async function listarAlunosDoPersonal(
     const doAlunoExecucoes = execucoesRows.filter((e) => e.alunoId === a.id && e.concluido);
     return {
       ...a,
+      clienteId: clientePorAluno.get(a.id) ?? null,
       totalTreinos: doAlunoTreinos.length,
       treinos: doAlunoTreinos,
       totalSessoes: doAlunoExecucoes.length,

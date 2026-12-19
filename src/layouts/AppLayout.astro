@@ -5,6 +5,7 @@ import PushToggle from '../components/PushToggle';
 interface Props {
   title?: string;
   ativo?:
+    | 'ficha'
     | 'treino'
     | 'evolucao'
     | 'historico'
@@ -32,6 +33,7 @@ const isAdmin = user?.role === 'admin';
 const isPersonal = user?.role === 'personal' || isAdmin;
 
 const abasAluno = [
+  { id: 'ficha', label: 'Minha ficha', href: '/app/ficha' },
   { id: 'treino', label: 'Treinos', href: '/app' },
   { id: 'evolucao', label: 'Evolução', href: '/app/evolucao' },
   { id: 'historico', label: 'Histórico', href: '/app/historico' },
@@ -61,6 +63,7 @@ const abasAdmin = [
 ];
 
 const icones: Record<string, string> = {
+  ficha: 'M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM5 21a7 7 0 0 1 14 0',
   treino: 'M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11',
   evolucao: 'M4 19V10M10 19V5M16 19v-8M22 19H2',
   historico: 'M12 8v4l3 2M3.5 12a8.5 8.5 0 1 1 2.5 6M3.5 12H7M3.5 12l1-3.5',

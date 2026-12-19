@@ -4,15 +4,19 @@ import { getAuthUser } from '../../../../lib/auth';
 import {
   ENTREGAS, ENTREGA_LABEL, ETAPAS, ETAPA_LABEL, SEXOS, SEXO_LABEL, idadeEm,
 } from '../../../../lib/clientes';
-import {
-  getCliente, listarEtiquetas, listarResponsaveis,
-} from '../../../../lib/clientes-queries';
+import { listarEtiquetas, listarResponsaveis } from '../../../../lib/clientes-queries';
+import { getFicha } from '../../../../lib/ficha-queries';
+import FichaSecoes from '../../../../components/FichaSecoes.astro';
 import { buildWhatsAppLinkParaAluno, formatarTelefone } from '../../../../lib/telefone';
 
 const user = await getAuthUser(Astro.cookies);
 if (!user || (user.role !== 'personal' && user.role !== 'admin')) return Astro.redirect('/app', 302);
-const cliente = await getCliente(user, Astro.params.id!);
-if (!cliente) return Astro.redirect('/app/personal/clientes', 302);
+// Fase A: esta rota é a ficha única do aluno (cadastro + saúde + treino +
+// dieta/cardio + evolução + arquivos + financeiro + acompanhamento +
+// histórico). getFicha aplica a regra mais restritiva das duas metades.
+const ficha = await getFicha(user, Astro.params.id!);
+if (!ficha) return Astro.redirect('/app/personal/clientes', 302);
+const cliente = ficha.cliente;
 const [etiquetas, responsaveis] = await Promise.all([
   listarEtiquetas(user.academiaId),
   listarResponsaveis(user.academiaId),
@@ -22,7 +26,7 @@ const wa = buildWhatsAppLinkParaAluno(cliente.telefone, `Olá, ${cliente.nome.sp
 const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
 const entregaPorTipo = new Map(cliente.entregas.map((e) => [e.tipo, e]));
 ---
-<AppLayout ativo="personal_clientes" title={`${cliente.nome} | Clientes`}>
+<AppLayout ativo="personal_clientes" title={`${cliente.nome} | Ficha do aluno`}>
   <header class="mb-8">
     <a href="/app/personal/clientes" class="text-sm font-semibold text-red-700 underline">← Voltar para clientes</a>
     <div class="mt-3 flex items-center gap-4">
@@ -41,6 +45,17 @@ const entregaPorTipo = new Map(cliente.entregas.map((e) => [e.tipo, e]));
         <p class="mt-1 flex flex-wrap gap-4">
           <a class="text-sm font-bold text-red-700 underline" href={`/app/personal/clientes/${cliente.id}/prescricao`}>Prescrição: dieta, cardio e avaliações →</a>
           {wa && <a class="text-sm font-semibold text-red-700 underline" href={wa} target="_blank" rel="noopener">Chamar no WhatsApp</a>}
+        </p>
+        <p class="mt-2 flex flex-wrap gap-2 text-xs">
+          <span class="inline-flex items-center rounded-full border border-zinc-300 px-3 py-1 font-semibold text-zinc-700">
+            Personal responsável: {ficha.personalNome ?? 'sem responsável'}
+          </span>
+          <span class="inline-flex items-center rounded-full border border-zinc-300 px-3 py-1 font-semibold text-zinc-700">
+            {ficha.login ? `Login vinculado: ${ficha.login.email}` : 'Sem login vinculado'}
+          </span>
+          {(cliente.etiquetas ?? []).map((e: any) => (
+            <span class="inline-flex items-center rounded-full bg-red-50 px-3 py-1 font-semibold text-red-700">{e.nome}</span>
+          ))}
         </p>
       </div>
     </div>
@@ -141,6 +156,8 @@ const entregaPorTipo = new Map(cliente.entregas.map((e) => [e.tipo, e]));
       </section>
     </div>
   </section>
+
+  <div class="mt-6"><FichaSecoes ficha={ficha} visao="treinador" /></div>
 
   <script is:inline define:vars={{ clienteId: cliente.id, etapaAtual: cliente.etapa, etapaResponsavelAtual: cliente.etapaResponsavelId, etapaPrazoAtual: cliente.etapaPrazo, userIdAtual: cliente.userId }}>
     async function enviar(url, dados, metodo) {
