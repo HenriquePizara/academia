@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import PushToggle from '../components/PushToggle';
 
 interface Props {
   title?: string;
@@ -133,6 +134,7 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
           {user.nome.split(' ')[0]} · {roleLabel}
         </span>
       )}
+      <PushToggle client:load />
       <button id="logout-btn" type="button" class="shrink-0 inline-flex h-11 items-center justify-center rounded-full border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 transition">
         Sair
       </button>

@@ -6,11 +6,13 @@
 // de treinador e aluno no tenant, curtida, comentário, moderação pelo
 // autor ou admin. Templates: só treinador; render devolve texto + link
 // wa.me MANUAL (regra do Henrique: nada de disparo automático).
-// Notificações só in-app nesta fatia, sem push externo.
+// Notificações in-app + Web Push (19/12/2026): o push sai do mesmo
+// notificar(), sem derrubar o fluxo se o provedor falhar.
 import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { db, schema } from '../db/client';
 import { textoLimpo, urlValida } from './prescricao';
 import { clienteDoAluno, clienteVisivel, type PrescricaoUser } from './prescricao-queries';
+import { enviarPushParaUsuario } from './push-queries';
 import {
   isPresencaStatus, linkWhatsAppTemplate, renderizarTemplate,
   textoMensagem, totalNaoLidas, validarEvento, type ComunicacaoTipo,
@@ -39,6 +41,10 @@ async function notificar(
     academiaId, userId, tipo, titulo: titulo.slice(0, 160),
     texto: texto?.slice(0, 500) ?? null, link, referenciaId: referenciaId ?? null,
   });
+  // Push é espelho da notificação in-app: falha aqui não desfaz nada.
+  try {
+    await enviarPushParaUsuario(academiaId, userId, titulo, texto, link, tipo);
+  } catch { /* provedor fora do ar: in-app já gravada */ }
 }
 
 async function clientesVisiveis(user: ComunicacaoUser) {

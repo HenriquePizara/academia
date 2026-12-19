@@ -1437,3 +1437,30 @@ export type Webhook = typeof webhooks.$inferSelect;
 export type WebhookEntrega = typeof webhookEntregas.$inferSelect;
 export type NpsPesquisa = typeof npsPesquisas.$inferSelect;
 export type NpsResposta = typeof npsRespostas.$inferSelect;
+
+// Web Push (19/12/2026, autorização do Henrique): inscrição de
+// dispositivo por usuário para notificação push do PWA (VAPID).
+// Endpoint único: mesmo aparelho trocando de login migra a inscrição.
+// Subscription expirada (404/410 do provedor) é apagada no envio.
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    p256dh: varchar('p256dh', { length: 200 }).notNull(),
+    auth: varchar('auth', { length: 64 }).notNull(),
+    userAgent: varchar('user_agent', { length: 300 }),
+    ultimoEnvioEm: timestamp('ultimo_envio_em', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('push_subscriptions_endpoint_key').on(t.endpoint),
+    index('push_subscriptions_academia_idx').on(t.academiaId),
+    index('push_subscriptions_user_idx').on(t.userId),
+  ],
+);
+
+export type PushSubscription = typeof pushSubscriptions.$inferSelect;
