@@ -12,7 +12,7 @@ import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { db, schema } from '../db/client';
 import { textoLimpo, urlValida } from './prescricao';
 import { clienteDoAluno, clienteVisivel, type PrescricaoUser } from './prescricao-queries';
-import { enviarPushParaUsuario } from './push-queries';
+import { notificar } from './notificar';
 import {
   isPresencaStatus, linkWhatsAppTemplate, renderizarTemplate,
   textoMensagem, totalNaoLidas, validarEvento, type ComunicacaoTipo,
@@ -25,26 +25,6 @@ const lado = (user: ComunicacaoUser) => (user.role === 'aluno' ? 'aluno' : 'trei
 
 function exigirTreinador(user: ComunicacaoUser) {
   if (user.role === 'aluno') throw new Error('Aluno não cria nem altera agenda/templates');
-}
-
-async function notificar(
-  academiaId: string,
-  userId: string | null | undefined,
-  tipo: 'MENSAGEM' | 'AGENDA' | 'FEED_POST' | 'FEED_COMENTARIO' | 'PRESENCA',
-  titulo: string,
-  texto: string | null,
-  link: string,
-  referenciaId?: string | null,
-) {
-  if (!userId) return;
-  await db.insert(schema.notificacoes).values({
-    academiaId, userId, tipo, titulo: titulo.slice(0, 160),
-    texto: texto?.slice(0, 500) ?? null, link, referenciaId: referenciaId ?? null,
-  });
-  // Push é espelho da notificação in-app: falha aqui não desfaz nada.
-  try {
-    await enviarPushParaUsuario(academiaId, userId, titulo, texto, link, tipo);
-  } catch { /* provedor fora do ar: in-app já gravada */ }
 }
 
 async function clientesVisiveis(user: ComunicacaoUser) {

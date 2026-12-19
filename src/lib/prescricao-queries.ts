@@ -2,8 +2,10 @@
 // passa pela visibilidade do cliente: admin vê todo o tenant; personal vê
 // os clientes dele, os sem personal e os da etapa dele (mesma regra do CRM
 // da Fase 2); aluno vê só o próprio cadastro vinculado (userId).
-import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, like, or } from 'drizzle-orm';
 import { macrosPorGramas } from './nutricao';
+import { notificar } from './notificar';
+import { podeAvisarRegistroHoje } from './adesao';
 import { db, schema } from '../db/client';
 import {
   imc, inteiroNaFaixa, macrosDoItem, numeroNaFaixa, parseData, parseHorario,
@@ -88,9 +90,13 @@ export async function getPrescricao(user: PrescricaoUser, clienteId: string) {
       db.select().from(schema.diarioRegistros)
         .where(doCliente(schema.diarioRegistros))
         .orderBy(desc(schema.diarioRegistros.data)),
-      // Notas são internas do treinador: aluno não recebe.
+      // Notas internas nunca vão ao aluno; ele recebe só as orientações
+      // (visivelAluno=true, Fase C). Treinador vê todas.
       user.role === 'aluno'
-        ? Promise.resolve([])
+        ? db.select().from(schema.notasCliente)
+            .where(and(doCliente(schema.notasCliente),
+              eq(schema.notasCliente.visivelAluno, true)))
+            .orderBy(desc(schema.notasCliente.fixada), desc(schema.notasCliente.createdAt))
         : db.select().from(schema.notasCliente)
             .where(doCliente(schema.notasCliente))
             .orderBy(desc(schema.notasCliente.fixada), desc(schema.notasCliente.createdAt)),
@@ -152,10 +158,47 @@ export async function getPrescricao(user: PrescricaoUser, clienteId: string) {
     feedbacks,
     diario,
     notas,
+    // Orientações do treinador visíveis ao aluno (Fase C).
+    orientacoes: notas.filter((n) => n.visivelAluno),
   };
 }
 
 type Dados = Record<string, unknown>;
+
+/** true/false vindos de JSON ou formulário; resto = não informado. */
+const boolOuNulo = (v: unknown): boolean | null =>
+  v === true || v === 'true' || v === 'on' ? true
+    : v === false || v === 'false' ? false : null;
+
+/**
+ * Avisa o personal que o aluno registrou (diário/check), no máximo
+ * 1x/dia por aluno (anti-spam da Fase C). Falha aqui não derruba o
+ * registro do aluno.
+ */
+export async function avisarPersonalRegistro(
+  user: PrescricaoUser,
+  cliente: { id: string; nome: string; personalId: string | null },
+  detalhe: string,
+) {
+  if (user.role !== 'aluno' || !cliente.personalId) return;
+  try {
+    const [ultimo] = await db.select({ createdAt: schema.notificacoes.createdAt })
+      .from(schema.notificacoes)
+      .where(and(
+        eq(schema.notificacoes.academiaId, user.academiaId),
+        eq(schema.notificacoes.userId, cliente.personalId),
+        eq(schema.notificacoes.tipo, 'ADESAO'),
+        eq(schema.notificacoes.referenciaId, cliente.id),
+        like(schema.notificacoes.titulo, 'Aluno registrou%'),
+      )).orderBy(desc(schema.notificacoes.createdAt)).limit(1);
+    if (!podeAvisarRegistroHoje(ultimo?.createdAt?.toISOString() ?? null, hoje())) return;
+    await notificar(
+      user.academiaId, cliente.personalId, 'ADESAO',
+      `Aluno registrou: ${cliente.nome.split(' ')[0]}`,
+      detalhe, `/app/personal/clientes/${cliente.id}`, cliente.id,
+    );
+  } catch { /* aviso é acessório: registro já gravado */ }
+}
 
 function obrigatorio<T>(valor: T | null, mensagem: string): T {
   if (valor === null || valor === undefined) throw new Error(mensagem);
@@ -315,6 +358,7 @@ export async function criarRegistro(
       return row;
     }
     case 'diario': {
+      const fotoBruta = textoLimpo(d.fotoUrl, 2000);
       const valores = {
         ...base,
         data: parseData(d.data) ?? hoje(),
@@ -322,30 +366,68 @@ export async function criarRegistro(
         sonoHoras: str(numeroNaFaixa(d.sonoHoras, 0, 24)),
         aguaMl: inteiroNaFaixa(d.aguaMl, 0, 10000),
         texto: textoLimpo(d.texto, 5000),
+        // Fase C: adesão do dia (refeição/treino feitos, peso, foto URL).
+        refeicaoFeita: boolOuNulo(d.refeicaoFeita),
+        treinoFeito: boolOuNulo(d.treinoFeito),
+        pesoKg: str(numeroNaFaixa(d.pesoKg, 20, 400)),
+        fotoUrl: fotoBruta ? obrigatorio(urlValida(fotoBruta), 'URL da foto inválida (use http/https)') : null,
+        registradoEm: new Date(),
       };
       if (valores.humor === null && valores.sonoHoras === null
-        && valores.aguaMl === null && !valores.texto) {
-        throw new Error('Diário precisa de humor, sono, água ou texto');
+        && valores.aguaMl === null && !valores.texto
+        && valores.refeicaoFeita === null && valores.treinoFeito === null
+        && valores.pesoKg === null && !valores.fotoUrl) {
+        throw new Error('Diário precisa de refeição, treino, peso, foto, humor, sono, água ou texto');
       }
-      // Um registro por dia: reenviar o mesmo dia atualiza.
+      // Um registro por dia: reenviar o mesmo dia atualiza. Campo não
+      // informado no reenvio preserva o que já estava (não apaga).
+      const [existente] = await db.select({ id: schema.diarioRegistros.id })
+        .from(schema.diarioRegistros)
+        .where(and(
+          eq(schema.diarioRegistros.academiaId, user.academiaId),
+          eq(schema.diarioRegistros.clienteId, clienteId),
+          eq(schema.diarioRegistros.data, valores.data),
+        )).limit(1);
+      const atualizacao: Record<string, unknown> = {
+        registradoEm: valores.registradoEm, autorId: user.id, updatedAt: new Date(),
+      };
+      for (const campo of ['humor', 'sonoHoras', 'aguaMl', 'texto',
+        'refeicaoFeita', 'treinoFeito', 'pesoKg', 'fotoUrl'] as const) {
+        if (valores[campo] !== null) atualizacao[campo] = valores[campo];
+      }
       const [row] = await db.insert(schema.diarioRegistros).values(valores)
         .onConflictDoUpdate({
           target: [schema.diarioRegistros.clienteId, schema.diarioRegistros.data],
-          set: {
-            humor: valores.humor, sonoHoras: valores.sonoHoras,
-            aguaMl: valores.aguaMl, texto: valores.texto,
-            autorId: user.id, updatedAt: new Date(),
-          },
+          set: atualizacao,
         }).returning();
+      if (!existente) {
+        const partes = [
+          valores.refeicaoFeita ? 'refeição feita' : null,
+          valores.treinoFeito ? 'treino feito' : null,
+          valores.pesoKg ? `peso ${Number(valores.pesoKg).toLocaleString('pt-BR')} kg` : null,
+        ].filter(Boolean);
+        await avisarPersonalRegistro(user, cliente,
+          partes.length ? `Registrou no diário: ${partes.join(', ')}.` : 'Registrou no diário de hoje.');
+      }
       return row;
     }
     case 'nota': {
+      const visivelAluno = boolOuNulo(d.visivelAluno) === true;
       const [row] = await db.insert(schema.notasCliente).values({
         ...base,
         titulo: textoLimpo(d.titulo, 160),
         texto: obrigatorio(textoLimpo(d.texto, 5000), 'Texto da nota é obrigatório'),
-        fixada: d.fixada === true,
+        fixada: boolOuNulo(d.fixada) === true,
+        visivelAluno,
       }).returning();
+      // Orientação nova avisa o aluno (push via notificar); nota interna, não.
+      if (visivelAluno && cliente.userId) {
+        try {
+          await notificar(user.academiaId, cliente.userId, 'ADESAO',
+            'Nova orientação do seu treinador',
+            row.titulo ?? row.texto.slice(0, 120), '/app/adesao', cliente.id);
+        } catch { /* aviso acessório */ }
+      }
       return row;
     }
   }

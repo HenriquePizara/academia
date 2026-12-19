@@ -291,9 +291,13 @@ const alimentosBase = alimentos.filter((a) => a.academiaId === null);
         <ul class="mt-2 space-y-1 text-sm text-zinc-600">
           {diario.map((d) => (
             <li>{fmtData(d.data)}
+              {d.refeicaoFeita ? ' · refeição feita' : ''}
+              {d.treinoFeito ? ' · treino feito' : ''}
+              {d.pesoKg ? ` · ${Number(d.pesoKg).toLocaleString('pt-BR')} kg` : ''}
               {d.humor ? ` · humor ${d.humor}/5` : ''}
               {d.sonoHoras ? ` · sono ${d.sonoHoras}h` : ''}
               {d.aguaMl ? ` · água ${d.aguaMl} ml` : ''}
+              {d.fotoUrl ? <> · <a href={d.fotoUrl} target="_blank" rel="noopener" class="font-semibold text-red-700 underline">foto</a></> : ''}
               {d.texto ? ` — ${d.texto}` : ''}
             </li>
           ))}
@@ -302,11 +306,11 @@ const alimentosBase = alimentos.filter((a) => a.academiaId === null);
       </section>
 
       <section class={cardCls}>
-        <h2 class="font-bold">Notas internas</h2>
-        <p class="text-xs text-zinc-500">Só o treinador vê. O aluno não recebe as notas.</p>
+        <h2 class="font-bold">Notas e orientações</h2>
+        <p class="text-xs text-zinc-500">Nota interna: só o treinador vê. Orientação (marcar abaixo): o aluno vê em Minha adesão e recebe aviso.</p>
         <ul class="mt-2 space-y-2 text-sm text-zinc-600">
           {notas.map((n) => (
-            <li>{n.fixada ? '📌 ' : ''}{n.titulo ? <strong class="text-zinc-900">{n.titulo}: </strong> : ''}{n.texto}
+            <li>{n.fixada ? '📌 ' : ''}{n.visivelAluno ? <span class="font-bold text-emerald-700">Orientação · </span> : ''}{n.titulo ? <strong class="text-zinc-900">{n.titulo}: </strong> : ''}{n.texto}
               <button type="button" class={delCls} data-excluir="nota" data-id={n.id}>excluir</button>
             </li>
           ))}
@@ -316,6 +320,7 @@ const alimentosBase = alimentos.filter((a) => a.academiaId === null);
           <input name="titulo" placeholder="Título (opcional)" class={inputCls} />
           <textarea name="texto" required placeholder="Nota sobre o cliente" class={inputCls}></textarea>
           <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="fixada" /> Fixar nota</label>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="visivelAluno" /> Orientação visível ao aluno</label>
           <button class={btnCls}>Salvar nota</button>
         </form>
       </section>

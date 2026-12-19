@@ -92,6 +92,13 @@
       "when": 1797705146518,
       "tag": "0012_faseb_webdiet",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797705740885,
+      "tag": "0013_fasec_adesao",
+      "breakpoints": true
     }
   ]
 }

@@ -704,6 +704,15 @@ export const diarioRegistros = pgTable(
     sonoHoras: numeric('sono_horas', { precision: 4, scale: 1 }),
     aguaMl: integer('agua_ml'),
     texto: text('texto'),
+    // Fase C (adesão): o que o aluno fez no dia. Booleanos anuláveis —
+    // null = não informado, diferente de false = não fez. Foto por URL
+    // (upload real fora, como nas fases anteriores). registradoEm é o
+    // instante do último registro do dia (data/hora exibidos ao aluno).
+    refeicaoFeita: boolean('refeicao_feita'),
+    treinoFeito: boolean('treino_feito'),
+    pesoKg: numeric('peso_kg', { precision: 6, scale: 2 }),
+    fotoUrl: text('foto_url'),
+    registradoEm: timestamp('registrado_em', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex('diario_cliente_data_key').on(t.clienteId, t.data),
@@ -720,6 +729,9 @@ export const notasCliente = pgTable(
     titulo: varchar('titulo', { length: 160 }),
     texto: text('texto').notNull(),
     fixada: boolean('fixada').notNull().default(false),
+    // Fase C: nota com visivelAluno=true é ORIENTAÇÃO do treinador e o
+    // aluno vê; false (padrão) segue nota interna, nunca entregue ao aluno.
+    visivelAluno: boolean('visivel_aluno').notNull().default(false),
   },
   (t) => [
     index('notas_academia_idx').on(t.academiaId),
@@ -996,6 +1008,8 @@ export const presencaStatusEnum = pgEnum('presenca_status', [
 ]);
 export const notificacaoTipoEnum = pgEnum('notificacao_tipo', [
   'MENSAGEM', 'AGENDA', 'FEED_POST', 'FEED_COMENTARIO', 'PRESENCA',
+  // Fase C: registro do aluno, orientação/meta nova e lembrete de retorno.
+  'ADESAO',
 ]);
 
 export const agendaEventos = pgTable(
@@ -1599,3 +1613,55 @@ export type CalculoEnergetico = typeof calculosEnergeticos.$inferSelect;
 export type Receita = typeof receitas.$inferSelect;
 export type ReceitaIngrediente = typeof receitaIngredientes.$inferSelect;
 export type Favorito = typeof favoritos.$inferSelect;
+
+// Fase C (WebDiet — app do aluno: adesão) — metas/hábitos com check
+// diário. Meta nasce do treinador ou do próprio aluno (autorId diz quem
+// criou); check é um por meta/dia (reenviar atualiza, como o diário).
+// Streak/sequência é derivado dos checks feitos, sem coluna própria.
+// Diário reaproveita diario_registros (Fase 3, estendido na Fase C) e
+// orientações reaproveitam notas_cliente.visivel_aluno + feedbacks.
+export const metas = pgTable(
+  'metas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ...baseCliente,
+    titulo: varchar('titulo', { length: 160 }).notNull(),
+    descricao: text('descricao'),
+    // AGUA | PASSOS | SONO | HABITO (validado em lib/adesao.ts).
+    tipo: varchar('tipo', { length: 20 }).notNull().default('HABITO'),
+    // Alvo diário opcional (ex.: 2000 ml, 8000 passos, 8 h).
+    alvo: numeric('alvo', { precision: 10, scale: 2 }),
+    unidade: varchar('unidade', { length: 30 }),
+    ativo: boolean('ativo').notNull().default(true),
+  },
+  (t) => [
+    index('metas_academia_idx').on(t.academiaId),
+    index('metas_cliente_idx').on(t.clienteId),
+  ],
+);
+
+export const metaChecks = pgTable(
+  'meta_checks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    metaId: uuid('meta_id').notNull().references(() => metas.id, { onDelete: 'cascade' }),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    data: date('data').notNull(),
+    feito: boolean('feito').notNull().default(true),
+    // Valor alcançado no dia (ml, passos, horas...), quando informado.
+    valor: numeric('valor', { precision: 10, scale: 2 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('meta_checks_meta_data_key').on(t.metaId, t.data),
+    index('meta_checks_academia_idx').on(t.academiaId),
+    index('meta_checks_cliente_idx').on(t.clienteId),
+    index('meta_checks_meta_idx').on(t.metaId),
+  ],
+);
+
+export type Meta = typeof metas.$inferSelect;
+export type MetaCheck = typeof metaChecks.$inferSelect;

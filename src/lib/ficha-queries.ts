@@ -18,6 +18,10 @@ import {
   alertasFicha, frequenciaExecucoes, ordenarTimeline, planoVigente,
   podeVerFichaCompleta, treinoVigente, type EventoTimeline,
 } from './ficha';
+import {
+  checkBateuAlvo, resumoUltimos7Dias, statusAdesao, streakChecks,
+  META_TIPO_LABEL,
+} from './adesao';
 
 export type FichaUser = PrescricaoUser;
 
@@ -189,6 +193,44 @@ async function montarFicha(
         )).orderBy(desc(schema.agendaEventos.data)).limit(20),
     ]);
 
+  // Fase C: metas/hábitos + checks do cliente (streak derivado).
+  const metasRows = await db.select().from(schema.metas)
+    .where(and(
+      eq(schema.metas.academiaId, acad),
+      eq(schema.metas.clienteId, cliente.id),
+    )).orderBy(desc(schema.metas.ativo), asc(schema.metas.createdAt));
+  const metaIds = metasRows.map((m) => m.id);
+  const checksRows = metaIds.length
+    ? await db.select().from(schema.metaChecks)
+        .where(and(
+          eq(schema.metaChecks.academiaId, acad),
+          eq(schema.metaChecks.clienteId, cliente.id),
+        )).orderBy(desc(schema.metaChecks.data))
+    : [];
+  const hojeFicha = hojeISO();
+  const metasFicha = metasRows.map((meta) => {
+    const meus = checksRows.filter((c) => c.metaId === meta.id);
+    const checkHoje = meus.find((c) => c.data === hojeFicha) ?? null;
+    return {
+      ...meta,
+      tipoLabel: META_TIPO_LABEL[meta.tipo as keyof typeof META_TIPO_LABEL] ?? meta.tipo,
+      feitoHoje: checkHoje?.feito === true,
+      bateuAlvoHoje: checkHoje
+        ? checkBateuAlvo(checkHoje.feito, checkHoje.valor, meta.alvo) : false,
+      streak: streakChecks(meus.filter((c) => c.feito).map((c) => c.data), hojeFicha),
+      totalChecks: meus.filter((c) => c.feito).length,
+    };
+  });
+  const ultimoRegistroDiario = prescricao.diario[0]?.data ?? null;
+  const adesaoFicha = {
+    metas: metasFicha,
+    metasAtivas: metasFicha.filter((m) => m.ativo),
+    orientacoes: prescricao.orientacoes,
+    resumo7d: resumoUltimos7Dias(prescricao.diario, hojeFicha),
+    ultimoRegistro: ultimoRegistroDiario,
+    ...statusAdesao(ultimoRegistroDiario, hojeFicha),
+  };
+
   const vigente = treinoVigente(treinos);
   const exerciciosVigente = vigente
     ? await db.select({
@@ -244,7 +286,13 @@ async function montarFicha(
       titulo: `${a.tipo === 'FOTO' ? 'Foto' : 'Exame'}: ${a.titulo}`,
     })),
     ...prescricao.diario.map((d) => ({
-      tipo: 'diario', data: d.data, titulo: 'Registro no diário', detalhe: d.texto,
+      tipo: 'diario', data: d.data, titulo: 'Registro no diário',
+      detalhe: [
+        d.refeicaoFeita ? 'refeição feita' : null,
+        d.treinoFeito ? 'treino feito' : null,
+        d.pesoKg ? `${Number(d.pesoKg).toLocaleString('pt-BR')} kg` : null,
+        d.texto,
+      ].filter(Boolean).join(' · ') || null,
     })),
     ...prescricao.feedbacks.map((f) => ({
       tipo: 'feedback', data: iso(f.createdAt)!,
@@ -293,11 +341,13 @@ async function montarFicha(
       ? { transacoes: transacoesComStatus, pedidos, vencidas }
       : null,
     grupos, desafios, nps, agenda,
+    adesao: adesaoFicha,
     // Notas só na visão do treinador (getPrescricao já barra o aluno;
     // aqui a garantia é explícita no retorno).
     notas: opcoes.visao === 'treinador' ? prescricao.notas : [],
     timeline: ordenarTimeline(eventos, 50),
-    alertas: alertasFicha({
+    alertas: [
+      ...alertasFicha({
       temLogin: Boolean(alunoId),
       temAnamnese: Boolean(anamnese),
       temTreino: treinos.length > 0,
@@ -305,7 +355,19 @@ async function montarFicha(
       temAvaliacao: prescricao.avaliacoes.length > 0,
       entregasPendentes: entregas.filter((e) => !e.concluida).length,
       transacoesVencidas: opcoes.podeFinanceiro ? vencidas : null,
-    }),
+      }),
+      ...(adesaoFicha.status === 'sumiu'
+        ? [{
+            codigo: 'adesao_sumiu', nivel: 'atencao' as const,
+            texto: `Sem registrar no diário há ${adesaoFicha.diasSemRegistrar} dias — risco de churn.`,
+          }]
+        : adesaoFicha.status === 'atencao'
+          ? [{
+              codigo: 'adesao_atencao', nivel: 'info' as const,
+              texto: `Sem registrar no diário há ${adesaoFicha.diasSemRegistrar} dias.`,
+            }]
+          : []),
+    ],
   };
 }
 
@@ -421,7 +483,7 @@ export async function getFichaAluno(user: FichaUser) {
     cardioVigente: null,
     podeFinanceiro: true,
     financeiro: { transacoes: [], pedidos, vencidas: 0 },
-    grupos: [], desafios: [], nps: [], agenda: [], notas: [],
+    grupos: [], desafios: [], nps: [], agenda: [], notas: [], adesao: null,
     timeline: ordenarTimeline([
       ...execucoes.map((e) => ({
         tipo: 'execucao', data: e.dataExecucao,

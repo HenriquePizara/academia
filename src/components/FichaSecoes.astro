@@ -13,13 +13,17 @@ const treinador = visao === 'treinador';
 const p = ficha.prescricao;
 const respostas = (ficha.anamnese?.respostas ?? null) as Record<string, string> | null;
 const fotos = (p?.arquivos ?? []).filter((a: any) => a.tipo === 'FOTO');
+const adesao = ficha.adesao;
+const notasInternas = (ficha.notas ?? []).filter((n: any) => !n.visivelAluno);
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+const btnCls = 'rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white';
 const exames = (p?.arquivos ?? []).filter((a: any) => a.tipo === 'EXAME');
 const card = 'rounded-2xl border border-zinc-200 bg-white p-5';
 const vazio = 'rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-500';
 const chip = 'inline-flex items-center rounded-full border border-zinc-300 px-3 py-1 text-xs font-semibold text-zinc-700';
 ---
 <nav aria-label="Seções da ficha" class="mb-6 flex gap-2 overflow-x-auto pb-1">
-  {['Saúde', 'Treino', 'Dieta e cardio', 'Evolução', 'Arquivos', 'Financeiro', 'Acompanhamento', 'Histórico'].map((s) => (
+  {['Saúde', 'Treino', 'Dieta e cardio', 'Evolução', 'Arquivos', 'Financeiro', 'Adesão', 'Acompanhamento', 'Histórico'].map((s) => (
     <a href={`#ficha-${s.toLowerCase().replaceAll(' ', '-')}`} class={`${chip} shrink-0 hover:bg-zinc-100`}>{s}</a>
   ))}
 </nav>
@@ -313,6 +317,110 @@ const chip = 'inline-flex items-center rounded-full border border-zinc-300 px-3 
   )}
 </section>
 
+
+<section id="ficha-adesão" class={`${card} mb-6 scroll-mt-24`}>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="font-bold text-lg">Adesão</h2>
+    {treinador
+      ? <a href="/app/personal/adesao" class="text-sm font-bold text-red-700 underline">Painel de adesão →</a>
+      : <a href="/app/adesao" class="text-sm font-bold text-red-700 underline">Registrar meu dia →</a>}
+  </div>
+  {!adesao ? (
+    <p class={`${vazio} mt-3`}>Adesão fica no cadastro do cliente; sem esse vínculo, nada para mostrar aqui.</p>
+  ) : (
+    <>
+      <p class="mt-2 text-sm text-zinc-600">
+        Último registro no diário: <strong>{formatarDataBR(adesao.ultimoRegistro)}</strong>
+        {adesao.diasSemRegistrar !== null && adesao.diasSemRegistrar > 0 && ` (há ${adesao.diasSemRegistrar} dia(s))`}
+        {' · '}{adesao.resumo7d.registros7d} registro(s) em 7 dias
+        {' · '}{adesao.resumo7d.treinos7d} treino(s) e {adesao.resumo7d.refeicoes7d} refeição(ões) feita(s)
+        {adesao.resumo7d.ultimoPesoKg && ` · último peso ${adesao.resumo7d.ultimoPesoKg.toLocaleString('pt-BR')} kg`}
+      </p>
+      <div class="mt-3 grid gap-6 lg:grid-cols-2">
+        <div>
+          <h3 class="font-bold text-sm">Metas e hábitos</h3>
+          {adesao.metas.length === 0 ? <p class={`${vazio} mt-2`}>Nenhuma meta ainda.</p> : (
+            <ul class="mt-2 space-y-2 text-sm">
+              {adesao.metas.map((m: any) => (
+                <li class="rounded-xl bg-zinc-50 p-3">
+                  <strong>{m.titulo}</strong>
+                  <span class="text-zinc-500"> · {m.tipoLabel}{m.alvo ? ` · alvo ${Number(m.alvo).toLocaleString('pt-BR')} ${m.unidade ?? ''}` : ''}{m.ativo ? '' : ' · inativa'}</span>
+                  <span class="block text-xs font-semibold text-zinc-600">
+                    Sequência: {m.streak} dia(s) · {m.totalChecks} check(s) no total
+                    {m.ativo && (m.feitoHoje ? ' · feito hoje ✓' : ' · ainda não marcado hoje')}
+                  </span>
+                  {m.descricao && <span class="block text-zinc-500">{m.descricao}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {treinador && ficha.cliente && (
+            <form data-adesao-form="meta" class="mt-4 space-y-3 border-t border-zinc-100 pt-4">
+              <h4 class="text-sm font-bold">Nova meta para o aluno</h4>
+              <div class="grid grid-cols-2 gap-3">
+                <input name="titulo" required placeholder="Ex.: Dormir cedo" class={inputCls} />
+                <select name="tipo" class={inputCls} aria-label="Tipo da meta">
+                  <option value="HABITO">Hábito</option>
+                  <option value="AGUA">Água</option>
+                  <option value="PASSOS">Passos</option>
+                  <option value="SONO">Sono / dormir cedo</option>
+                </select>
+                <input name="alvo" type="number" step="any" min="0" placeholder="Alvo (opcional)" class={inputCls} />
+                <input name="unidade" placeholder="Unidade (ml, passos, h)" class={inputCls} />
+              </div>
+              <button class={btnCls}>Criar meta</button>
+            </form>
+          )}
+        </div>
+        <div>
+          <h3 class="font-bold text-sm">Orientações do treinador</h3>
+          {adesao.orientacoes.length === 0 ? <p class={`${vazio} mt-2`}>Nenhuma orientação visível ao aluno.</p> : (
+            <ul class="mt-2 space-y-2 text-sm">
+              {adesao.orientacoes.map((o: any) => (
+                <li class="rounded-xl bg-zinc-50 p-3">
+                  {o.titulo && <strong class="block">{o.titulo}</strong>}
+                  {o.texto}
+                  <span class="block text-xs text-zinc-500">{formatarDataBR(o.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {treinador && ficha.cliente && (
+            <form data-adesao-form="orientacao" class="mt-4 space-y-3 border-t border-zinc-100 pt-4">
+              <h4 class="text-sm font-bold">Nova orientação (o aluno vê e recebe aviso)</h4>
+              <input name="titulo" placeholder="Título (opcional)" class={inputCls} />
+              <textarea name="texto" required placeholder="Ex.: Caprichar na proteína do café da manhã" class={inputCls}></textarea>
+              <button class={btnCls}>Enviar orientação</button>
+            </form>
+          )}
+        </div>
+      </div>
+      {treinador && ficha.cliente && (
+        <>
+          <p id="ficha-adesao-msg" class="mt-3 text-sm font-semibold"></p>
+          <script is:inline define:vars={{ clienteId: ficha.cliente.id }}>
+            document.querySelectorAll('form[data-adesao-form]').forEach((form) => {
+              form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const dados = {};
+                new FormData(form).forEach((v, k) => { dados[k] = v || null; });
+                const res = await fetch(`/api/personal/clientes/${clienteId}/adesao`, {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ acao: form.dataset.adesaoForm, dados }),
+                });
+                const json = await res.json().catch(() => ({}));
+                const msg = document.getElementById('ficha-adesao-msg');
+                if (msg) msg.textContent = res.ok ? 'Salvo. Atualizando...' : (json.error || 'Erro ao salvar');
+                if (res.ok) setTimeout(() => location.reload(), 500);
+              });
+            });
+          </script>
+        </>
+      )}
+    </>
+  )}
+</section>
+
 <section id="ficha-acompanhamento" class={`${card} mb-6 scroll-mt-24`}>
   <h2 class="font-bold text-lg">Acompanhamento</h2>
   {!p ? (
@@ -338,8 +446,12 @@ const chip = 'inline-flex items-center rounded-full border border-zinc-300 px-3 
           <ul class="mt-2 space-y-1.5 text-sm">
             {p.diario.slice(0, 6).map((d: any) => (
               <li><strong>{formatarDataBR(d.data)}</strong>
+                {d.refeicaoFeita && <span class="text-zinc-600"> · refeição feita</span>}
+                {d.treinoFeito && <span class="text-zinc-600"> · treino feito</span>}
+                {d.pesoKg && <span class="text-zinc-600"> · {Number(d.pesoKg).toLocaleString('pt-BR')} kg</span>}
                 {d.humor && <span class="text-zinc-600"> · humor {d.humor}/5</span>}
                 {d.sonoHoras && <span class="text-zinc-600"> · sono {Number(d.sonoHoras).toLocaleString('pt-BR')}h</span>}
+                {d.fotoUrl && <a href={d.fotoUrl} target="_blank" rel="noopener" class="font-semibold text-red-700 underline"> · foto</a>}
                 {d.texto && <span class="block text-zinc-600">{d.texto}</span>}
               </li>
             ))}
@@ -350,9 +462,9 @@ const chip = 'inline-flex items-center rounded-full border border-zinc-300 px-3 
         {treinador && (
           <>
             <h3 class="font-bold text-sm">Notas internas (só treinador)</h3>
-            {ficha.notas.length === 0 ? <p class={`${vazio} mt-2`}>Nenhuma nota interna.</p> : (
+            {notasInternas.length === 0 ? <p class={`${vazio} mt-2`}>Nenhuma nota interna.</p> : (
               <ul class="mt-2 space-y-2 text-sm">
-                {ficha.notas.map((n: any) => (
+                {notasInternas.map((n: any) => (
                   <li class="rounded-xl border border-amber-200 bg-amber-50 p-3">
                     {n.titulo && <strong class="block">{n.titulo}</strong>}
                     {n.texto}

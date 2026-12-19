@@ -1,0 +1,97 @@
+---
+import AppLayout from '../../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../../lib/auth';
+import { painelAdesao } from '../../../lib/adesao-queries';
+import { STATUS_ADESAO_LABEL } from '../../../lib/adesao';
+
+// Fase C — painel do professor: adesão por aluno (quem registrou hoje,
+// quem sumiu há X dias = alerta de churn) com lembrete de retorno
+// manual (push, trava anti-spam de 3 dias). Só alunos visíveis.
+const user = await getAuthUser(Astro.cookies);
+if (!user || (user.role !== 'personal' && user.role !== 'admin')) {
+  return Astro.redirect('/app', 302);
+}
+const painel = await painelAdesao(user);
+const cardCls = 'rounded-2xl border border-zinc-200 bg-white p-5';
+const fmtData = (d: string | null) => (d ? d.split('-').reverse().join('/') : 'nunca');
+const statusCls: Record<string, string> = {
+  em_dia: 'bg-emerald-100 text-emerald-800',
+  atencao: 'bg-amber-100 text-amber-800',
+  sumiu: 'bg-red-100 text-red-800',
+  nunca: 'bg-zinc-200 text-zinc-700',
+};
+---
+<AppLayout ativo="personal_adesao" title="Adesão dos alunos | Academia">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">Adesão dos alunos</h1>
+    <p class="mt-1 text-sm text-zinc-500">Quem registrou, quem está sumindo e quem precisa de um lembrete.</p>
+    <p id="msg" class="mt-2 text-sm font-semibold" role="status"></p>
+  </header>
+
+  {painel && (
+    <>
+      <section class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5" aria-label="Totais de adesão">
+        <div class={cardCls}><p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Alunos</p><p class="mt-1 text-2xl font-black">{painel.totais.alunos}</p></div>
+        <div class={cardCls}><p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Registraram hoje</p><p class="mt-1 text-2xl font-black">{painel.totais.registraramHoje}</p></div>
+        <div class={cardCls}><p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Em dia</p><p class="mt-1 text-2xl font-black text-emerald-700">{painel.totais.emDia}</p></div>
+        <div class={cardCls}><p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Atenção (3+ dias)</p><p class="mt-1 text-2xl font-black text-amber-700">{painel.totais.atencao}</p></div>
+        <div class={cardCls}><p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Sumiram (7+ dias)</p><p class="mt-1 text-2xl font-black text-red-700">{painel.totais.sumiram}</p></div>
+      </section>
+
+      <section class={cardCls}>
+        {painel.alunos.length === 0 ? (
+          <p class="text-sm text-zinc-500">Nenhum aluno visível ainda.</p>
+        ) : (
+          <ul class="divide-y divide-zinc-100">
+            {painel.alunos.map((a) => (
+              <li class="flex flex-wrap items-center gap-3 py-3">
+                {a.fotoUrl
+                  ? <img src={a.fotoUrl} alt="" class="h-10 w-10 rounded-full object-cover" loading="lazy" />
+                  : <span class="flex h-10 w-10 items-center justify-center rounded-full bg-brand font-black text-white">{a.nome.charAt(0)}</span>}
+                <div class="min-w-0 flex-1">
+                  <p class="font-semibold">{a.nome}
+                    <span class={`ml-2 rounded-full px-2 py-0.5 text-xs font-bold ${statusCls[a.status]}`}>{STATUS_ADESAO_LABEL[a.status]}</span>
+                  </p>
+                  <p class="text-xs text-zinc-500">
+                    Último registro: {fmtData(a.ultimoRegistro)}
+                    {a.diasSemRegistrar !== null && a.diasSemRegistrar > 0 ? ` (há ${a.diasSemRegistrar} dia(s))` : a.registrouHoje ? ' (hoje)' : ''}
+                    {' · '}{a.resumo7d.registros7d} registro(s) em 7 dias
+                    {' · '}{a.resumo7d.treinos7d} treino(s) feito(s)
+                    {' · '}{a.metasAtivas} meta(s) ativa(s), {a.checksHoje} check(s) hoje
+                    {a.resumo7d.ultimoPesoKg ? ` · peso ${a.resumo7d.ultimoPesoKg.toLocaleString('pt-BR')} kg` : ''}
+                    {!a.userId && ' · sem login vinculado'}
+                  </p>
+                </div>
+                <a href={`/app/personal/clientes/${a.id}`} class="text-sm font-bold text-red-700 underline">Ficha</a>
+                {(a.status === 'sumiu' || a.status === 'atencao' || a.status === 'nunca') && a.userId && (
+                  <button type="button" data-lembrete={a.id}
+                    class="rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-bold text-zinc-800">
+                    Enviar lembrete
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  )}
+
+  <script is:inline>
+    const msg = document.getElementById('msg');
+    document.querySelectorAll('[data-lembrete]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const res = await fetch('/api/personal/adesao', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ acao: 'lembrete', clienteId: btn.dataset.lembrete }),
+        });
+        const json = await res.json().catch(() => ({}));
+        msg.textContent = res.ok
+          ? (json.enviado ? 'Lembrete enviado ao aluno.' : (json.motivo || 'Lembrete não enviado.'))
+          : (json.error || 'Erro ao enviar lembrete');
+        btn.disabled = false;
+      });
+    });
+  </script>
+</AppLayout>
