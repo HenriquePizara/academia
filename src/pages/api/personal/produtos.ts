@@ -6,13 +6,18 @@ import { criarProdutoComPreco, listarProdutos } from '../../../lib/comercial-que
 const Schema = z.object({
   nome: z.string().min(2).max(255),
   descricao: z.string().max(2000).optional(),
-  tipo: z.enum(['PLANO', 'EVENTO', 'AVULSO']).default('PLANO'),
+  tipo: z.enum(['PLANO', 'EVENTO', 'AVULSO', 'SUPLEMENTO']).default('PLANO'),
   status: z.enum(['ATIVO', 'RASCUNHO', 'INATIVO']).default('RASCUNHO'),
   duracaoDias: z.coerce.number().int().min(1).max(3650).default(30),
   vagas: z.coerce.number().int().min(1).nullable().optional(),
   valorCentavos: z.coerce.number().int().min(1),
   parcelasMax: z.coerce.number().int().min(1).max(12).default(1),
   recorrente: z.boolean().default(false),
+  // Fase F: vitrine da loja (suplementos/produtos do tenant).
+  categoria: z.string().max(80).nullable().optional(),
+  imagemUrl: z.string().url().max(2000).nullable().optional(),
+  estoque: z.coerce.number().int().min(0).nullable().optional(),
+  vitrine: z.boolean().default(true),
 });
 
 async function treinador(cookies: Parameters<typeof getAuthUser>[0]) {

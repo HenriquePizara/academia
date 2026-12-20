@@ -113,6 +113,13 @@
       "when": 1797710774837,
       "tag": "0015_fasee_operacao",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797726121875,
+      "tag": "0016_fasef_monetizacao",
+      "breakpoints": true
     }
   ]
 }

@@ -271,7 +271,7 @@ export type NewAssinatura = typeof assinaturas.$inferInsert;
 // Fase 1 comercial (plano Prime x Academia): produtos vendáveis por
 // academia, preços, cupons, pedidos (assinaturas vendidas ao aluno) e
 // carrinhos abandonados. Valores sempre em centavos (inteiro).
-export const produtoTipoEnum = pgEnum('produto_tipo', ['PLANO', 'EVENTO', 'AVULSO']);
+export const produtoTipoEnum = pgEnum('produto_tipo', ['PLANO', 'EVENTO', 'AVULSO', 'SUPLEMENTO']);
 export const produtoStatusEnum = pgEnum('produto_status', ['ATIVO', 'RASCUNHO', 'INATIVO']);
 
 export const produtos = pgTable(
@@ -285,6 +285,12 @@ export const produtos = pgTable(
     status: produtoStatusEnum('status').notNull().default('RASCUNHO'),
     duracaoDias: integer('duracao_dias').notNull().default(30),
     vagas: integer('vagas'),
+    // Fase F (loja da academia): vitrine de suplementos/produtos.
+    categoria: varchar('categoria', { length: 80 }),
+    imagemUrl: text('imagem_url'),
+    // Null = sem controle de estoque; 0 = esgotado na vitrine.
+    estoque: integer('estoque'),
+    vitrine: boolean('vitrine').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -331,6 +337,9 @@ export const cupons = pgTable(
 
 export const pedidoStatusEnum = pgEnum('pedido_status', [
   'PENDENTE', 'PAGO', 'RECUSADO', 'EXPIRADO', 'CANCELADO',
+  // Fase F: pedido interno da loja (sem cobrança real) confirmado/
+  // entregue pela academia. PAGO continua sendo só checkout MP.
+  'CONFIRMADO', 'ENTREGUE',
 ]);
 
 export const pedidos = pgTable(
@@ -353,6 +362,11 @@ export const pedidos = pgTable(
     referenciaExterna: varchar('referencia_externa', { length: 128 }).notNull(),
     mpPaymentId: varchar('mp_payment_id', { length: 64 }),
     mpPreapprovalId: varchar('mp_preapproval_id', { length: 64 }),
+    // Fase F: quantidade, origem (LOJA_PUBLICA | ALUNO) e observação
+    // do pedido interno registrado pelo aluno na loja da academia.
+    quantidade: integer('quantidade').notNull().default(1),
+    origem: varchar('origem', { length: 20 }).notNull().default('LOJA_PUBLICA'),
+    observacao: text('observacao'),
     vigenciaInicio: date('vigencia_inicio'),
     vigenciaFim: date('vigencia_fim'),
     pagoEm: timestamp('pago_em', { withTimezone: true }),
@@ -1015,6 +1029,8 @@ export const notificacaoTipoEnum = pgEnum('notificacao_tipo', [
   // Fase D: pré-avaliação/lead público novo (treinador) e régua de
   // retenção (aluno, manual pelo painel — WhatsApp nunca automático).
   'CAPTACAO', 'RETENCAO',
+  // Fase F: pedido interno da loja e liberação de conteúdo pago.
+  'LOJA', 'CONTEUDO',
 ]);
 
 export const agendaEventos = pgTable(
@@ -1877,3 +1893,70 @@ export type TurmaHorario = typeof turmaHorarios.$inferSelect;
 export type TurmaMatricula = typeof turmaMatriculas.$inferSelect;
 export type TurmaPresenca = typeof turmaPresencas.$inferSelect;
 export type ExecucaoExercicio = typeof execucaoExercicios.$inferSelect;
+
+// Fase F (WebDiet — monetização extra): biblioteca de conteúdos/cursos
+// do tenant (extensões) gratuitos ou pagos registrados, liberados por
+// aluno ou por plano (produto). Sem cobrança real: aluno pede acesso,
+// vira liberação PENDENTE e o treinador confirma (ou libera direto).
+// Loja reaproveita produtos/precos/cupons/pedidos da Fase 1 comercial
+// (tipo SUPLEMENTO + vitrine/estoque/categoria/imagem no produto).
+// White-label reaproveita academia_configuracoes (nome/logo/cor).
+export const conteudos = pgTable(
+  'conteudos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    titulo: varchar('titulo', { length: 200 }).notNull(),
+    descricao: text('descricao'),
+    // TEXTO | LINK | VIDEO | CURSO (validado em lib/monetizacao.ts).
+    tipo: varchar('tipo', { length: 20 }).notNull().default('TEXTO'),
+    // Corpo do conteúdo em texto; url para LINK/VIDEO/CURSO externo.
+    // Aluno sem liberação nunca recebe corpo/url (queries filtram).
+    corpo: text('corpo'),
+    url: text('url'),
+    capaUrl: text('capa_url'),
+    // 0 = gratuito para todo aluno do tenant; >0 = pago registrado.
+    precoCentavos: integer('preco_centavos').notNull().default(0),
+    publicado: boolean('publicado').notNull().default(false),
+    ordem: integer('ordem').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('conteudos_academia_idx').on(t.academiaId),
+    index('conteudos_publicado_idx').on(t.publicado),
+  ],
+);
+
+export const conteudoLiberacoes = pgTable(
+  'conteudo_liberacoes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    academiaId: uuid('academia_id').notNull().references(() => academias.id, { onDelete: 'restrict' }),
+    conteudoId: uuid('conteudo_id').notNull().references(() => conteudos.id, { onDelete: 'cascade' }),
+    // Liberação por aluno (clienteId) OU por plano (produtoId).
+    clienteId: uuid('cliente_id').references(() => clientes.id, { onDelete: 'cascade' }),
+    produtoId: uuid('produto_id').references(() => produtos.id, { onDelete: 'set null' }),
+    autorId: uuid('autor_id').references(() => users.id, { onDelete: 'set null' }),
+    // MANUAL (treinador liberou) | PLANO (incluído no plano) |
+    // PEDIDO (aluno pediu; PENDENTE até o treinador confirmar).
+    origem: varchar('origem', { length: 20 }).notNull().default('MANUAL'),
+    // PENDENTE | LIBERADO | CANCELADO (validado em lib/monetizacao.ts).
+    status: varchar('status', { length: 20 }).notNull().default('LIBERADO'),
+    precoCentavos: integer('preco_centavos').notNull().default(0),
+    validade: date('validade'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('conteudo_liberacoes_academia_idx').on(t.academiaId),
+    index('conteudo_liberacoes_conteudo_idx').on(t.conteudoId),
+    index('conteudo_liberacoes_cliente_idx').on(t.clienteId),
+    index('conteudo_liberacoes_produto_idx').on(t.produtoId),
+    index('conteudo_liberacoes_status_idx').on(t.status),
+  ],
+);
+
+export type Conteudo = typeof conteudos.$inferSelect;
+export type ConteudoLiberacao = typeof conteudoLiberacoes.$inferSelect;

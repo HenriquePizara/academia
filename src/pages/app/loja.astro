@@ -1,0 +1,121 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../lib/auth';
+import { clienteDoAluno } from '../../lib/prescricao-queries';
+import { lojaAluno } from '../../lib/monetizacao-queries';
+import { formatarReais } from '../../lib/comercial';
+import { PEDIDO_STATUS_LABEL, PRODUTO_TIPO_LABEL } from '../../lib/monetizacao';
+
+// Fase F — loja da academia para o aluno: vitrine de suplementos/
+// produtos do tenant com cupom; pedido registrado internamente (sem
+// cobrança online), treinador confirma e entrega.
+const user = await getAuthUser(Astro.cookies);
+if (!user) return Astro.redirect('/login', 302);
+if (user.role !== 'aluno') return Astro.redirect('/app/personal/produtos', 302);
+const cliente = await clienteDoAluno(user);
+const dados = cliente ? await lojaAluno(user) : null;
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+const cardCls = 'rounded-2xl border border-zinc-200 bg-white p-5';
+const fmtData = (d: any) => (d ? new Date(d).toLocaleDateString('pt-BR') : '');
+---
+
+<AppLayout ativo="loja" title="Loja | Academia">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">Loja da academia</h1>
+    <p class="mt-1 text-sm text-zinc-500">
+      Suplementos e produtos da {dados?.marca.nome ?? 'sua academia'}.
+      Você registra o pedido aqui e a academia confirma — pagamento e retirada combinados na recepção, sem cobrança online.
+    </p>
+    <p id="msg" class="mt-2 text-sm font-semibold" role="status"></p>
+  </header>
+
+  {!dados ? (
+    <section class={cardCls}>
+      <p class="text-sm text-zinc-600">Seu login ainda não está vinculado a um cadastro de cliente. Fale com seu personal para usar a loja.</p>
+    </section>
+  ) : (
+    <>
+      <section aria-label="Vitrine" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {dados.produtos.map((p) => (
+          <article class={cardCls}>
+            {p.imagemUrl && <img src={p.imagemUrl} alt={p.nome} class="mb-3 h-36 w-full rounded-xl object-cover" loading="lazy" />}
+            <p class="text-xs font-bold uppercase tracking-wide text-zinc-500">
+              {PRODUTO_TIPO_LABEL[p.tipo as keyof typeof PRODUTO_TIPO_LABEL] ?? p.tipo}
+              {p.categoria ? ` · ${p.categoria}` : ''}
+            </p>
+            <h2 class="mt-1 font-bold">{p.nome}</h2>
+            {p.descricao && <p class="mt-1 text-sm text-zinc-500">{p.descricao}</p>}
+            <p class="mt-2 text-2xl font-bold" style={`color:${dados.marca.corPrimaria}`}>
+              {p.precoCentavos !== null ? formatarReais(p.precoCentavos) : '—'}
+            </p>
+            <p class="mt-1 text-xs font-semibold text-zinc-500">
+              {p.esgotado ? 'Esgotado no momento'
+                : p.estoque !== null ? `${p.estoque} em estoque` : 'Disponível na academia'}
+            </p>
+            <form data-pedido class="mt-4 space-y-2">
+              <input type="hidden" name="produtoId" value={p.id} />
+              <div class="grid grid-cols-2 gap-2">
+                <label class="text-xs font-semibold text-zinc-600">Quantidade
+                  <input name="quantidade" type="number" min="1" max="99" value="1" disabled={p.esgotado} class={inputCls} /></label>
+                <label class="text-xs font-semibold text-zinc-600">Cupom (opcional)
+                  <input name="cupomCodigo" placeholder="Ex.: ALUNO10" disabled={p.esgotado} class={inputCls} /></label>
+              </div>
+              <input name="observacao" placeholder="Observação (opcional)" maxlength="500" disabled={p.esgotado} class={inputCls} />
+              <button disabled={p.esgotado}
+                class="w-full rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                {p.esgotado ? 'Esgotado' : 'Registrar pedido'}
+              </button>
+            </form>
+          </article>
+        ))}
+        {dados.produtos.length === 0 && (
+          <p class="text-sm text-zinc-500">Nenhum produto na vitrine ainda. Pergunte ao seu personal.</p>
+        )}
+      </section>
+
+      <section aria-label="Meus pedidos" class="mt-10">
+        <h2 class="mb-3 text-xl font-bold">Meus pedidos</h2>
+        <ul class="space-y-2">
+          {dados.meusPedidos.map((p) => (
+            <li class="rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm">
+              <strong>{p.quantidade}× {p.produtoNome}</strong> · {formatarReais(p.valorCentavos)}
+              {p.descontoCentavos > 0 && ` (desconto ${formatarReais(p.descontoCentavos)})`}
+              {' '}· {fmtData(p.createdAt)} ·{' '}
+              <strong>{PEDIDO_STATUS_LABEL[p.status] ?? p.status}</strong>
+              {p.observacao && <span class="block text-zinc-500">{p.observacao}</span>}
+            </li>
+          ))}
+          {dados.meusPedidos.length === 0 && (
+            <li class="text-sm text-zinc-500">Você ainda não fez pedidos na loja.</li>
+          )}
+        </ul>
+      </section>
+    </>
+  )}
+
+  <script is:inline>
+    const msg = document.getElementById('msg');
+    document.querySelectorAll('form[data-pedido]').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const f = new FormData(form);
+        msg.textContent = 'Registrando pedido...';
+        const res = await fetch('/api/aluno/loja', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            produtoId: f.get('produtoId'),
+            quantidade: Number(f.get('quantidade') || 1),
+            cupomCodigo: f.get('cupomCodigo') || undefined,
+            observacao: f.get('observacao') || undefined,
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        msg.textContent = res.ok
+          ? 'Pedido registrado! A academia vai confirmar e te avisar aqui.'
+          : (json.error || 'Não foi possível registrar o pedido.');
+        msg.className = 'mt-2 text-sm font-semibold ' + (res.ok ? 'text-green-700' : 'text-red-700');
+        if (res.ok) setTimeout(() => location.reload(), 900);
+      });
+    });
+  </script>
+</AppLayout>

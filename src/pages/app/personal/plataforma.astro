@@ -162,12 +162,37 @@ const prioridadeCls: Record<string, string> = {
     <div class="space-y-6">
       {dados.permissoes.configuracoes && (
         <section class={cardCls}>
-          <h2 class="font-bold">Configurações da academia</h2>
+          <h2 class="font-bold">Configurações da academia — marca (white-label)</h2>
+          <p class="mt-1 text-sm text-zinc-500">
+            Nome, logo (por URL) e cor aplicados no app do aluno, na página pública,
+            na pré-avaliação, na loja e nos PDFs. Veja a prévia ao digitar:
+          </p>
+          <div id="marca-previa" class="mt-3 overflow-hidden rounded-2xl border border-zinc-200">
+            <div class="flex items-center gap-3 border-b border-zinc-200 bg-white px-4 py-3">
+              <img id="previa-logo" alt="" class="hidden h-10 w-10 rounded-xl object-cover" />
+              <span id="previa-inicial" class="flex h-10 w-10 items-center justify-center rounded-xl font-black text-white"
+                style={`background:${cfg.corPrimaria ?? '#DC2626'}`}>{(cfg.nomeExibicao ?? 'A').charAt(0).toUpperCase()}</span>
+              <span class="leading-tight">
+                <span id="previa-nome" class="block text-sm font-bold tracking-wide text-zinc-900">{(cfg.nomeExibicao ?? 'Nome da academia').toUpperCase()}</span>
+                <span class="block text-[10px] font-semibold tracking-[0.14em] text-zinc-500">APP DO ALUNO · PÁGINA PÚBLICA · PDF</span>
+              </span>
+            </div>
+            <div class="bg-zinc-50 px-4 py-3">
+              <span id="previa-botao" class="inline-block rounded-xl px-5 py-2.5 text-sm font-bold text-white"
+                style={`background:${cfg.corPrimaria ?? '#DC2626'}`}>Botão principal</span>
+              <span id="previa-aba" class="ml-2 inline-block rounded-lg px-3 py-2 text-sm font-semibold"
+                style={`color:${cfg.corPrimaria ?? '#DC2626'}`}>Aba ativa</span>
+            </div>
+          </div>
           <form data-tipo="salvar_config" class="mt-3 space-y-2">
             <input name="nomeExibicao" value={cfg.nomeExibicao ?? ''} placeholder="Nome de exibição" class={inputCls} />
             <input name="logoUrl" value={cfg.logoUrl ?? ''} placeholder="URL do logo (https://...)" class={inputCls} />
             <div class="grid grid-cols-2 gap-2">
-              <input name="corPrimaria" value={cfg.corPrimaria ?? ''} placeholder="Cor #RRGGBB" class={inputCls} />
+              <label class="flex items-center gap-2">
+                <input type="color" id="cor-picker" value={cfg.corPrimaria ?? '#DC2626'}
+                  class="h-11 w-12 shrink-0 cursor-pointer rounded-xl border border-zinc-300 bg-white p-1" aria-label="Escolher cor primária" />
+                <input name="corPrimaria" value={cfg.corPrimaria ?? ''} placeholder="Cor #RRGGBB" class={inputCls} />
+              </label>
               <input name="moeda" value={cfg.moeda} maxlength="3" placeholder="Moeda (BRL)" class={inputCls} />
             </div>
             <input name="fusoHorario" value={cfg.fusoHorario} placeholder="Fuso (America/Sao_Paulo)" class={inputCls} />
@@ -363,6 +388,39 @@ const prioridadeCls: Record<string, string> = {
         setTimeout(() => location.reload(), 600);
       });
     });
+    // Prévia white-label ao vivo (nome/logo/cor das configurações).
+    const campoNome = document.querySelector('input[name="nomeExibicao"]');
+    const campoLogo = document.querySelector('input[name="logoUrl"]');
+    const campoCor = document.querySelector('input[name="corPrimaria"]');
+    const pickerCor = document.getElementById('cor-picker');
+    const atualizarPrevia = () => {
+      const nome = (campoNome && campoNome.value.trim()) || 'Nome da academia';
+      const cor = campoCor && /^#[0-9a-fA-F]{6}$/.test(campoCor.value.trim())
+        ? campoCor.value.trim() : '#DC2626';
+      const nomeEl = document.getElementById('previa-nome');
+      const inicialEl = document.getElementById('previa-inicial');
+      const logoEl = document.getElementById('previa-logo');
+      const botaoEl = document.getElementById('previa-botao');
+      const abaEl = document.getElementById('previa-aba');
+      if (nomeEl) nomeEl.textContent = nome.toUpperCase();
+      if (inicialEl) { inicialEl.textContent = nome.charAt(0).toUpperCase(); inicialEl.style.background = cor; }
+      if (botaoEl) botaoEl.style.background = cor;
+      if (abaEl) abaEl.style.color = cor;
+      if (pickerCor && /^#[0-9a-fA-F]{6}$/.test(cor)) pickerCor.value = cor;
+      const logo = campoLogo && campoLogo.value.trim();
+      if (logoEl && inicialEl) {
+        if (logo && /^https?:\/\//.test(logo)) {
+          logoEl.src = logo; logoEl.classList.remove('hidden'); inicialEl.classList.add('hidden');
+        } else {
+          logoEl.classList.add('hidden'); inicialEl.classList.remove('hidden');
+        }
+      }
+    };
+    [campoNome, campoLogo, campoCor].forEach((c) => c && c.addEventListener('input', atualizarPrevia));
+    if (pickerCor && campoCor) pickerCor.addEventListener('input', () => {
+      campoCor.value = pickerCor.value.toUpperCase(); atualizarPrevia();
+    });
+    atualizarPrevia();
     document.querySelectorAll('button[data-excluir]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         if (!confirm('Excluir este registro?')) return;

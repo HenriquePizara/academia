@@ -60,14 +60,22 @@ export async function getPaginaPublica(slug: string) {
     corPrimaria: schema.academiaConfiguracoes.corPrimaria,
   }).from(schema.academiaConfiguracoes)
     .where(eq(schema.academiaConfiguracoes.academiaId, academia.id)).limit(1);
-  const produtos = (await listarProdutos(academia.id, true))
-    .filter((p) => p.precos.length > 0)
-    .map((p) => ({
-      id: p.id, nome: p.nome, descricao: p.descricao, tipo: p.tipo,
-      duracaoDias: p.duracaoDias,
-      precoCentavos: Math.min(...p.precos.map((pr) => pr.valorCentavos)),
-      recorrente: p.precos.some((pr) => pr.recorrente),
-    }));
+  const ativos = (await listarProdutos(academia.id, true))
+    .filter((p) => p.precos.length > 0);
+  const resumir = (p: (typeof ativos)[number]) => ({
+    id: p.id, nome: p.nome, descricao: p.descricao, tipo: p.tipo,
+    duracaoDias: p.duracaoDias, categoria: p.categoria,
+    imagemUrl: p.imagemUrl, estoque: p.estoque,
+    precoCentavos: Math.min(...p.precos.map((pr) => pr.valorCentavos)),
+    recorrente: p.precos.some((pr) => pr.recorrente),
+  });
+  // Planos/eventos na seção de planos; suplementos/avulsos da vitrine
+  // na seção da loja (Fase F). `produtos` segue sendo os planos.
+  const produtos = ativos
+    .filter((p) => p.tipo === 'PLANO' || p.tipo === 'EVENTO').map(resumir);
+  const vitrine = ativos
+    .filter((p) => p.vitrine && (p.tipo === 'SUPLEMENTO' || p.tipo === 'AVULSO'))
+    .map(resumir);
   return {
     academia: {
       nome: config?.nomeExibicao?.trim() || academia.nome,
@@ -76,6 +84,7 @@ export async function getPaginaPublica(slug: string) {
       corPrimaria: config?.corPrimaria ?? null,
     },
     produtos,
+    vitrine,
   };
 }
 

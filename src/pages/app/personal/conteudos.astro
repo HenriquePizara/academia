@@ -1,0 +1,189 @@
+---
+import AppLayout from '../../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../../lib/auth';
+import { painelConteudos } from '../../../lib/monetizacao-queries';
+import { formatarReais } from '../../../lib/comercial';
+import { CONTEUDO_TIPO_LABEL } from '../../../lib/monetizacao';
+
+// Fase F — biblioteca de conteúdos/cursos do treinador: criar conteúdo
+// gratuito ou pago registrado, liberar por aluno/plano e confirmar
+// pedidos de acesso dos alunos (sem cobrança real).
+const user = await getAuthUser(Astro.cookies);
+if (!user || (user.role !== 'personal' && user.role !== 'admin')) return Astro.redirect('/app', 302);
+const dados = await painelConteudos(user);
+const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
+const cardCls = 'rounded-2xl border border-zinc-200 bg-white p-5';
+const btnCls = 'rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white';
+const btn2Cls = 'rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-sm font-semibold text-zinc-700';
+const fmtData = (d: any) => (d ? new Date(d).toLocaleDateString('pt-BR') : '');
+const pendentes = dados.liberacoes.filter((l) => l.status === 'PENDENTE');
+---
+
+<AppLayout ativo="personal_conteudos" title="Conteúdos e cursos | Academia">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">Conteúdos e cursos</h1>
+    <p class="mt-1 text-sm text-zinc-500">
+      Biblioteca da academia: {dados.stats.publicados} publicado(s) de {dados.stats.total},
+      {dados.stats.pagos} pago(s), {dados.stats.pedidosPendentes} pedido(s) de acesso aguardando.
+      Conteúdo pago é registrado aqui e liberado por você — sem cobrança online.
+    </p>
+    <p id="msg" class="mt-2 text-sm font-semibold" role="status"></p>
+  </header>
+
+  {pendentes.length > 0 && (
+    <section class="mb-8 rounded-2xl border border-amber-300 bg-amber-50 p-5" aria-label="Pedidos de acesso pendentes">
+      <h2 class="font-bold text-amber-900">Pedidos de acesso aguardando confirmação ({pendentes.length})</h2>
+      <ul class="mt-3 space-y-2">
+        {pendentes.map((l) => (
+          <li class="flex flex-wrap items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm">
+            <span class="flex-1"><strong>{l.clienteNome ?? 'Aluno'}</strong> pediu
+              <strong> {l.conteudoTitulo}</strong> · {formatarReais(l.precoCentavos)} · {fmtData(l.createdAt)}</span>
+            <form data-acao="decidir_liberacao">
+              <input type="hidden" name="liberacaoId" value={l.id} />
+              <input type="hidden" name="decisao" value="LIBERADO" />
+              <button class={btnCls}>Confirmar acesso</button>
+            </form>
+            <form data-acao="decidir_liberacao">
+              <input type="hidden" name="liberacaoId" value={l.id} />
+              <input type="hidden" name="decisao" value="CANCELADO" />
+              <button class={btn2Cls}>Recusar</button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <section class="mb-10 grid gap-6 lg:grid-cols-2">
+    <form data-acao="criar" class={`${cardCls} space-y-3`}>
+      <h2 class="font-bold">Novo conteúdo</h2>
+      <input name="titulo" required minlength="2" maxlength="200" placeholder="Título (ex.: Guia de suplementação)" class={inputCls} />
+      <textarea name="descricao" maxlength="2000" placeholder="Descrição curta (vitrine do aluno)" class={inputCls}></textarea>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="text-xs font-semibold text-zinc-600">Tipo
+          <select name="tipo" class={inputCls}>
+            <option value="TEXTO">Texto</option>
+            <option value="VIDEO">Vídeo (URL)</option>
+            <option value="LINK">Link</option>
+            <option value="CURSO">Curso (URL)</option>
+          </select></label>
+        <label class="text-xs font-semibold text-zinc-600">Preço (R$, 0 = gratuito)
+          <input name="preco" type="number" step="0.01" min="0" value="0" class={inputCls} /></label>
+      </div>
+      <textarea name="corpo" maxlength="20000" rows="5" placeholder="Corpo do texto (para tipo Texto)" class={inputCls}></textarea>
+      <input name="url" type="url" placeholder="URL do vídeo/link/curso (https://...)" class={inputCls} />
+      <input name="capaUrl" type="url" placeholder="URL da capa (opcional)" class={inputCls} />
+      <label class="flex items-center gap-2 text-sm">
+        <input name="publicado" type="checkbox" /> Publicar para os alunos
+      </label>
+      <button class={btnCls}>Criar conteúdo</button>
+    </form>
+
+    <form data-acao="liberar" class={`${cardCls} space-y-3`}>
+      <h2 class="font-bold">Liberar conteúdo</h2>
+      <p class="text-sm text-zinc-500">Libere para um aluno específico ou inclua num plano (quem tem o plano vigente acessa).</p>
+      <label class="block text-xs font-semibold text-zinc-600">Conteúdo
+        <select name="conteudoId" required class={inputCls}>
+          <option value="">Selecione...</option>
+          {dados.conteudos.map((c) => (
+            <option value={c.id}>{c.titulo}{c.precoCentavos > 0 ? ` (${formatarReais(c.precoCentavos)})` : ' (gratuito)'}</option>
+          ))}
+        </select></label>
+      <label class="block text-xs font-semibold text-zinc-600">Aluno (ou deixe vazio e escolha o plano)
+        <select name="clienteId" class={inputCls}>
+          <option value="">— por plano —</option>
+          {dados.clientes.map((c) => <option value={c.id}>{c.nome}</option>)}
+        </select></label>
+      <label class="block text-xs font-semibold text-zinc-600">Plano
+        <select name="produtoId" class={inputCls}>
+          <option value="">— por aluno —</option>
+          {dados.planos.map((p) => <option value={p.id}>{p.nome}</option>)}
+        </select></label>
+      <label class="block text-xs font-semibold text-zinc-600">Validade do acesso (opcional)
+        <input name="validade" type="date" class={inputCls} /></label>
+      <button class={btnCls}>Liberar</button>
+    </form>
+  </section>
+
+  <section class="mb-10" aria-label="Catálogo">
+    <h2 class="mb-3 text-xl font-bold">Catálogo ({dados.conteudos.length})</h2>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {dados.conteudos.map((c) => (
+        <article class={cardCls}>
+          {c.capaUrl && <img src={c.capaUrl} alt="" class="mb-3 h-32 w-full rounded-xl object-cover" loading="lazy" />}
+          <p class="text-xs font-bold uppercase tracking-wide text-zinc-500">
+            {CONTEUDO_TIPO_LABEL[c.tipo as keyof typeof CONTEUDO_TIPO_LABEL] ?? c.tipo}
+            {' · '}{c.publicado ? 'publicado' : 'rascunho'}
+            {' · '}{c.precoCentavos > 0 ? formatarReais(c.precoCentavos) : 'gratuito'}
+          </p>
+          <h3 class="mt-1 font-bold">{c.titulo}</h3>
+          {c.descricao && <p class="mt-1 text-sm text-zinc-500">{c.descricao}</p>}
+          <div class="mt-4 flex flex-wrap gap-2">
+            <form data-acao="atualizar">
+              <input type="hidden" name="conteudoId" value={c.id} />
+              <input type="hidden" name="publicado" value={c.publicado ? 'false' : 'true'} />
+              <button class={btn2Cls}>{c.publicado ? 'Despublicar' : 'Publicar'}</button>
+            </form>
+            <form data-acao="excluir" data-confirm="Excluir este conteúdo e suas liberações?">
+              <input type="hidden" name="conteudoId" value={c.id} />
+              <button class="rounded-xl border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700">Excluir</button>
+            </form>
+          </div>
+        </article>
+      ))}
+      {dados.conteudos.length === 0 && <p class="text-sm text-zinc-500">Nenhum conteúdo ainda. Crie o primeiro acima.</p>}
+    </div>
+  </section>
+
+  <section aria-label="Liberações">
+    <h2 class="mb-3 text-xl font-bold">Liberações ({dados.liberacoes.length})</h2>
+    <ul class="space-y-2">
+      {dados.liberacoes.map((l) => (
+        <li class="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm">
+          <span class="flex-1">
+            <strong>{l.conteudoTitulo}</strong> → {l.clienteNome ?? (l.produtoNome ? `plano ${l.produtoNome}` : '—')}
+            {' '}· {l.origem} · <strong>{l.status}</strong>
+            {l.precoCentavos > 0 && ` · ${formatarReais(l.precoCentavos)}`}
+            {l.validade && ` · até ${l.validade.split('-').reverse().join('/')}`}
+            {' '}· {fmtData(l.createdAt)}
+          </span>
+          {l.status === 'LIBERADO' && (
+            <form data-acao="decidir_liberacao" data-confirm="Revogar este acesso?">
+              <input type="hidden" name="liberacaoId" value={l.id} />
+              <input type="hidden" name="decisao" value="CANCELADO" />
+              <button class={btn2Cls}>Revogar</button>
+            </form>
+          )}
+        </li>
+      ))}
+      {dados.liberacoes.length === 0 && <li class="text-sm text-zinc-500">Nenhuma liberação ainda.</li>}
+    </ul>
+  </section>
+
+  <script is:inline>
+    const msg = document.getElementById('msg');
+    document.querySelectorAll('form[data-acao]').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (form.dataset.confirm && !confirm(form.dataset.confirm)) return;
+        const dados = {};
+        new FormData(form).forEach((v, k) => { dados[k] = v === '' ? null : v; });
+        if (form.dataset.acao === 'criar') {
+          dados.precoCentavos = Math.round(Number(dados.preco || 0) * 100);
+          delete dados.preco;
+          dados.publicado = dados.publicado === 'on';
+        }
+        if (form.dataset.acao === 'atualizar') dados.publicado = dados.publicado === 'true';
+        msg.textContent = 'Salvando...';
+        const res = await fetch('/api/personal/conteudos', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ acao: form.dataset.acao, dados }),
+        });
+        const json = await res.json().catch(() => ({}));
+        msg.textContent = res.ok ? 'Salvo. Atualizando...' : (json.error || 'Erro ao salvar');
+        msg.className = 'mt-2 text-sm font-semibold ' + (res.ok ? 'text-green-700' : 'text-red-700');
+        if (res.ok) setTimeout(() => location.reload(), 600);
+      });
+    });
+  </script>
+</AppLayout>

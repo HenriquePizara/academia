@@ -2,6 +2,7 @@
 import '../../styles/global.css';
 import { OBJETIVOS, PARQ_PERGUNTAS, criarTokenFormulario } from '../../lib/captacao';
 import { getPaginaPublica } from '../../lib/captacao-queries';
+import { estiloMarca, resolverMarca } from '../../lib/monetizacao';
 
 // Fase D — pré-avaliação pública por link (sem login): objetivo,
 // histórico e PAR-Q básico (7 perguntas sim/não). É triagem para a
@@ -11,6 +12,9 @@ const { slug } = Astro.params;
 const pagina = slug ? await getPaginaPublica(slug) : null;
 if (!pagina) return new Response('Academia não encontrada', { status: 404 });
 const { academia } = pagina;
+const marca = resolverMarca(
+  { nomeExibicao: academia.nome, logoUrl: academia.logoUrl, corPrimaria: academia.corPrimaria },
+  academia.nome);
 const formularioToken = criarTokenFormulario(process.env.JWT_SECRET ?? 'dev-sem-segredo');
 const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
 const labelCls = 'block text-sm font-semibold text-zinc-800';
@@ -20,14 +24,22 @@ const labelCls = 'block text-sm font-semibold text-zinc-800';
 <head>
   <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pré-avaliação — {academia.nome}</title>
+  <meta name="theme-color" content={marca.corPrimaria} />
   <meta name="robots" content="noindex" />
 </head>
-<body class="tema-claro bg-zinc-50 text-zinc-900 antialiased min-h-screen">
+<body class="tema-claro bg-zinc-50 text-zinc-900 antialiased min-h-screen" style={estiloMarca(marca)}>
   <main class="mx-auto max-w-[720px] px-4 py-10">
-    <h1 class="text-3xl font-bold tracking-tight">Pré-avaliação</h1>
-    <p class="mt-1 text-sm text-zinc-500">
-      {academia.nome} · Responda em 2 minutos para o treinador preparar sua primeira avaliação.
-    </p>
+    <header class="flex items-center gap-4">
+      {marca.logoUrl
+        ? <img src={marca.logoUrl} alt={marca.nome} class="h-14 w-14 rounded-2xl object-cover" />
+        : <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand text-2xl font-black text-white">{marca.inicial}</span>}
+      <div>
+        <h1 class="text-3xl font-bold tracking-tight">Pré-avaliação</h1>
+        <p class="mt-1 text-sm text-zinc-500">
+          {academia.nome} · Responda em 2 minutos para o treinador preparar sua primeira avaliação.
+        </p>
+      </div>
+    </header>
 
     <form id="pre" class="mt-8 space-y-6 rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6">
       <fieldset class="space-y-4">
@@ -91,7 +103,7 @@ const labelCls = 'block text-sm font-semibold text-zinc-800';
       <div class="hidden" aria-hidden="true">
         <label>Site<input name="site" tabindex="-1" autocomplete="off" /></label>
       </div>
-      <button class="rounded-xl bg-red-600 px-6 py-3 text-sm font-bold text-white">Enviar pré-avaliação</button>
+      <button class="rounded-xl bg-brand px-6 py-3 text-sm font-bold text-white">Enviar pré-avaliação</button>
       <p id="msg" class="text-sm font-semibold" role="status"></p>
     </form>
   </main>

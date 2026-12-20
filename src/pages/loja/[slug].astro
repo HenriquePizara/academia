@@ -1,32 +1,47 @@
 ---
+import '../../styles/global.css';
 import { formatarReais } from '../../lib/comercial';
 import { getAcademiaPorSlug, listarProdutos } from '../../lib/comercial-queries';
+import { getMarcaTenant } from '../../lib/monetizacao-queries';
+import { estiloMarca } from '../../lib/monetizacao';
 
 const { slug } = Astro.params;
 const academia = slug ? await getAcademiaPorSlug(slug) : null;
 if (!academia) return new Response('Academia não encontrada', { status: 404 });
-const produtos = (await listarProdutos(academia.id, true)).filter((p) => p.precos.length > 0);
+const produtos = (await listarProdutos(academia.id, true))
+  .filter((p) => p.precos.length > 0 && (p.tipo !== 'SUPLEMENTO' && p.tipo !== 'AVULSO' || p.vitrine));
+const marca = await getMarcaTenant(academia.id);
 const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900';
 ---
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Loja {academia.nome}</title>
+  <title>Loja {marca.nome}</title>
+  <meta name="theme-color" content={marca.corPrimaria} />
 </head>
-<body class="bg-zinc-50 text-zinc-900 antialiased">
+<body class="tema-claro bg-zinc-50 text-zinc-900 antialiased" style={estiloMarca(marca)}>
   <main class="mx-auto max-w-[880px] px-4 py-10">
-    <h1 class="text-3xl font-bold">{academia.nome}</h1>
-    <p class="mt-1 text-sm text-zinc-500">Escolha um plano e pague com Pix ou cartão.</p>
+    <header class="flex items-center gap-4">
+      {marca.logoUrl
+        ? <img src={marca.logoUrl} alt={marca.nome} class="h-14 w-14 rounded-2xl object-cover" />
+        : <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand text-2xl font-black text-white">{marca.inicial}</span>}
+      <div>
+        <h1 class="text-3xl font-bold">{marca.nome}</h1>
+        <p class="mt-1 text-sm text-zinc-500">Planos, suplementos e produtos da academia. Aluno também pede na aba Loja do app.</p>
+      </div>
+    </header>
 
     <div class="mt-8 grid gap-4 sm:grid-cols-2">
       {produtos.map((p) => (
         <article class="rounded-2xl border border-zinc-200 bg-white p-5">
-          <h2 class="font-bold">{p.nome}</h2>
+          {p.imagemUrl && <img src={p.imagemUrl} alt={p.nome} class="mb-3 h-36 w-full rounded-xl object-cover" loading="lazy" />}
+          <p class="text-xs font-bold uppercase tracking-wide text-zinc-500">{p.tipo === 'SUPLEMENTO' ? 'Suplemento' : p.tipo === 'PLANO' ? 'Plano' : p.tipo}{p.categoria ? ` · ${p.categoria}` : ''}</p>
+          <h2 class="mt-1 font-bold">{p.nome}</h2>
           {p.descricao && <p class="mt-1 text-sm text-zinc-500">{p.descricao}</p>}
-          <p class="mt-2 text-sm">{p.duracaoDias} dias de acesso</p>
-          <p class="mt-1 text-2xl font-bold text-red-700">{formatarReais(p.precos[0].valorCentavos)}</p>
-          <button class="btn-comprar mt-4 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white"
+          <p class="mt-2 text-sm">{p.tipo === 'PLANO' || p.tipo === 'EVENTO' ? `${p.duracaoDias} dias de acesso` : (p.estoque !== null && p.estoque <= 0 ? 'Esgotado no momento' : 'Disponível na academia')}</p>
+          <p class="mt-1 text-2xl font-bold" style={`color:${marca.corPrimaria}`}>{formatarReais(p.precos[0].valorCentavos)}</p>
+          <button class="btn-comprar mt-4 rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white"
             data-produto={p.id} data-preco={p.precos[0].id} data-nome={p.nome}>Comprar</button>
         </article>
       ))}
@@ -43,7 +58,7 @@ const inputCls = 'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 
         <label class="flex items-center gap-2"><input type="radio" name="metodo" value="PIX" checked /> Pix</label>
         <label class="flex items-center gap-2"><input type="radio" name="metodo" value="CARTAO" /> Cartão recorrente</label>
       </div>
-      <button class="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white">Pagar</button>
+      <button class="rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white">Pagar</button>
       <p id="msg" class="text-sm"></p>
       <div id="pix"></div>
     </form>

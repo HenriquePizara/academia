@@ -1,6 +1,8 @@
 ---
 import '../styles/global.css';
 import PushToggle from '../components/PushToggle';
+import { getMarcaTenant } from '../lib/monetizacao-queries';
+import { estiloMarca, resolverMarca } from '../lib/monetizacao';
 
 interface Props {
   title?: string;
@@ -14,6 +16,8 @@ interface Props {
     | 'adesao'
     | 'operacao'
     | 'biblioteca'
+    | 'loja'
+    | 'conteudos'
     | 'comunicacao'
     | 'financeiro'
     | 'personal_alunos'
@@ -25,6 +29,7 @@ interface Props {
   | 'personal_captacao'
     | 'personal_operacao'
     | 'personal_biblioteca'
+  | 'personal_conteudos'
     | 'personal_comunicacao'
     | 'personal_financeiro'
     | 'personal_plataforma'
@@ -37,6 +42,10 @@ const user = Astro.locals.user;
 const isAdmin = user?.role === 'admin';
 const isPersonal = user?.role === 'personal' || isAdmin;
 
+// Fase F white-label: logo/nome/cor do tenant no app (configurações da
+// academia; padrão WBMonster quando não configurado).
+const marca = user ? await getMarcaTenant(user.academiaId) : resolverMarca(null, 'Academia');
+
 const abasAluno = [
   { id: 'ficha', label: 'Minha ficha', href: '/app/ficha' },
   { id: 'treino', label: 'Treinos', href: '/app' },
@@ -47,6 +56,8 @@ const abasAluno = [
   { id: 'adesao', label: 'Adesão', href: '/app/adesao' },
   { id: 'operacao', label: 'Frequência', href: '/app/operacao' },
   { id: 'biblioteca', label: 'Biblioteca', href: '/app/biblioteca' },
+  { id: 'conteudos', label: 'Conteúdos', href: '/app/conteudos' },
+  { id: 'loja', label: 'Loja', href: '/app/loja' },
   { id: 'comunicacao', label: 'Comunicação', href: '/app/comunicacao' },
   { id: 'financeiro', label: 'Finanças', href: '/app/financeiro' },
   { id: 'nps', label: 'NPS', href: '/app/nps' },
@@ -62,6 +73,7 @@ const abasPersonal = [
   { id: 'personal_captacao', label: 'Captação', href: '/app/personal/captacao' },
   { id: 'personal_operacao', label: 'Operação', href: '/app/personal/operacao' },
   { id: 'personal_biblioteca', label: 'Biblioteca', href: '/app/personal/biblioteca' },
+  { id: 'personal_conteudos', label: 'Conteúdos', href: '/app/personal/conteudos' },
   { id: 'personal_comunicacao', label: 'Comunicação', href: '/app/personal/comunicacao' },
   { id: 'personal_financeiro', label: 'Finanças', href: '/app/personal/financeiro' },
   { id: 'personal_plataforma', label: 'Gestão', href: '/app/personal/plataforma' },
@@ -97,6 +109,9 @@ const icones: Record<string, string> = {
   personal_plataforma: 'M12 3v3m0 12v3M5.6 5.6l2.2 2.2m8.4 8.4 2.2 2.2M3 12h3m12 0h3M5.6 18.4l2.2-2.2m8.4-8.4 2.2-2.2',
   nps: 'M12 21s-7-4.6-9.3-9A5.4 5.4 0 0 1 12 6.5 5.4 5.4 0 0 1 21.3 12C19 16.4 12 21 12 21Z',
   biblioteca: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5v15Zm0 0A2.5 2.5 0 0 0 6.5 22H20v-5',
+  conteudos: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5v15Zm0 0A2.5 2.5 0 0 0 6.5 22H20v-5',
+  personal_conteudos: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5v15Zm0 0A2.5 2.5 0 0 0 6.5 22H20v-5',
+  loja: 'M4 7h16l-1.5 9h-13L4 7Zm0 0-1-3H1m6 16a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm11 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z',
   personal_biblioteca: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5v15Zm0 0A2.5 2.5 0 0 0 6.5 22H20v-5',
 };
 const abas = isAdmin ? abasAdmin : isPersonal ? abasPersonal : abasAluno;
@@ -109,7 +124,7 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
 <head>
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, nofollow" />
-<meta name="theme-color" content="#DC2626" />
+<meta name="theme-color" content={marca.corPrimaria} />
 <link rel="manifest" href="/manifest.webmanifest" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -122,23 +137,29 @@ const roleLabel = isAdmin ? 'Admin' : isPersonal ? 'Personal' : 'Aluno';
 <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
 </head>
-<body class="tema-claro bg-zinc-50 text-zinc-900 antialiased min-h-screen">
+<body class="tema-claro bg-zinc-50 text-zinc-900 antialiased min-h-screen" style={estiloMarca(marca)}>
 <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:bg-white focus:text-zinc-900 focus:rounded-lg focus:font-semibold">Pular para o conteúdo</a>
 <header class="sticky top-0 z-40 border-b border-zinc-200 bg-white/90 backdrop-blur-xl">
   <div class="mx-auto max-w-[1120px] px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
     <a href={homeHref} class="flex items-center gap-2.5 shrink-0">
-      <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-white font-black" style="font-family: Oswald, sans-serif">A</span>
-      <span class="hidden sm:block text-sm font-bold tracking-[0.12em] text-zinc-900" style="font-family: Oswald, sans-serif">{brandLabel}</span>
-      <span class="sm:hidden text-sm font-bold tracking-wide text-zinc-900" style="font-family: Oswald, sans-serif">ACADEMIA</span>
+      {marca.logoUrl
+        ? <img src={marca.logoUrl} alt={marca.nome} class="h-9 w-9 rounded-xl object-cover" />
+        : <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-white font-black" style="font-family: Oswald, sans-serif">{marca.inicial}</span>}
+      <span class="hidden sm:block leading-tight">
+        <span class="block max-w-[180px] truncate text-sm font-bold tracking-[0.08em] text-zinc-900" style="font-family: Oswald, sans-serif">{marca.nome.toUpperCase()}</span>
+        <span class="block text-[10px] font-semibold tracking-[0.14em] text-zinc-500">{brandLabel}</span>
+      </span>
+      <span class="sm:hidden max-w-[110px] truncate text-sm font-bold tracking-wide text-zinc-900" style="font-family: Oswald, sans-serif">{marca.nome.toUpperCase()}</span>
     </a>
     <nav aria-label="Seções da conta" class="hidden lg:flex items-center gap-1">
       {abas.map((a) => (
         <a
           href={a.href}
           aria-current={ativo === a.id ? 'page' : undefined}
+          style={ativo === a.id ? `background:${marca.corSoft};color:${marca.corPrimaria}` : undefined}
           class:list={[
             'shrink-0 rounded-lg px-3 py-2.5 text-sm font-medium transition',
-            ativo === a.id ? 'bg-red-50 text-red-700 font-semibold' : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100',
+            ativo === a.id ? 'font-semibold' : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100',
           ]}
         >
           {a.label}

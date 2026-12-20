@@ -1,0 +1,97 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import { getAuthUser } from '../../lib/auth';
+import { clienteDoAluno } from '../../lib/prescricao-queries';
+import { conteudosAluno } from '../../lib/monetizacao-queries';
+import { formatarReais } from '../../lib/comercial';
+import { CONTEUDO_TIPO_LABEL } from '../../lib/monetizacao';
+
+// Fase F — biblioteca de conteúdos/cursos do aluno: gratuitos abertos,
+// pagos liberados por aluno/plano; sem liberação, só vitrine + pedido
+// de acesso registrado (treinador confirma, sem cobrança online).
+const user = await getAuthUser(Astro.cookies);
+if (!user) return Astro.redirect('/login', 302);
+if (user.role !== 'aluno') return Astro.redirect('/app/personal/conteudos', 302);
+const cliente = await clienteDoAluno(user);
+const conteudos = cliente ? await conteudosAluno(user, cliente.id) : null;
+const cardCls = 'rounded-2xl border border-zinc-200 bg-white p-5';
+---
+
+<AppLayout ativo="conteudos" title="Conteúdos | Academia">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight" style="font-family: Oswald, sans-serif">Conteúdos e cursos</h1>
+    <p class="mt-1 text-sm text-zinc-500">
+      Materiais da sua academia: gratuitos abertos para você e pagos
+      liberados pelo seu plano ou pelo treinador.
+    </p>
+    <p id="msg" class="mt-2 text-sm font-semibold" role="status"></p>
+  </header>
+
+  {!conteudos ? (
+    <section class={cardCls}>
+      <p class="text-sm text-zinc-600">Seu login ainda não está vinculado a um cadastro de cliente. Fale com seu personal para acessar os conteúdos.</p>
+    </section>
+  ) : (
+    <section aria-label="Conteúdos" class="grid gap-4 lg:grid-cols-2">
+      {conteudos.map((c) => (
+        <article class={cardCls}>
+          {c.capaUrl && <img src={c.capaUrl} alt="" class="mb-3 h-36 w-full rounded-xl object-cover" loading="lazy" />}
+          <p class="text-xs font-bold uppercase tracking-wide text-zinc-500">
+            {CONTEUDO_TIPO_LABEL[c.tipo as keyof typeof CONTEUDO_TIPO_LABEL] ?? c.tipo}
+            {' · '}{c.gratuito ? 'Gratuito' : formatarReais(c.precoCentavos)}
+            {c.acesso && !c.gratuito ? ' · liberado para você' : ''}
+          </p>
+          <h2 class="mt-1 font-bold">{c.titulo}</h2>
+          {c.descricao && <p class="mt-1 text-sm text-zinc-500">{c.descricao}</p>}
+          {c.acesso ? (
+            <>
+              {c.corpo && <div class="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-zinc-800">{c.corpo}</div>}
+              {c.url && (
+                <a href={c.url} target="_blank" rel="noreferrer"
+                  class="mt-4 inline-block rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white">
+                  Abrir {c.tipo === 'VIDEO' ? 'vídeo' : c.tipo === 'CURSO' ? 'curso' : 'link'}
+                </a>
+              )}
+            </>
+          ) : c.pedidoPendente ? (
+            <p class="mt-4 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-sm font-semibold text-amber-900">
+              Pedido de acesso registrado — aguardando a academia confirmar.
+            </p>
+          ) : (
+            <form data-pedir class="mt-4">
+              <input type="hidden" name="conteudoId" value={c.id} />
+              <button class="rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white">
+                Pedir acesso ({formatarReais(c.precoCentavos)})
+              </button>
+              <p class="mt-2 text-xs text-zinc-500">Sem cobrança online: a academia confirma e combina o pagamento com você.</p>
+            </form>
+          )}
+        </article>
+      ))}
+      {conteudos.length === 0 && (
+        <p class="text-sm text-zinc-500">Nenhum conteúdo publicado ainda. Pergunte ao seu personal.</p>
+      )}
+    </section>
+  )}
+
+  <script is:inline>
+    const msg = document.getElementById('msg');
+    document.querySelectorAll('form[data-pedir]').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const conteudoId = new FormData(form).get('conteudoId');
+        msg.textContent = 'Registrando pedido de acesso...';
+        const res = await fetch('/api/aluno/conteudos', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ conteudoId }),
+        });
+        const json = await res.json().catch(() => ({}));
+        msg.textContent = res.ok
+          ? 'Pedido registrado! A academia vai confirmar seu acesso.'
+          : (json.error || 'Não foi possível registrar o pedido.');
+        msg.className = 'mt-2 text-sm font-semibold ' + (res.ok ? 'text-green-700' : 'text-red-700');
+        if (res.ok) setTimeout(() => location.reload(), 900);
+      });
+    });
+  </script>
+</AppLayout>

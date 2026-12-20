@@ -18,13 +18,19 @@ export async function listarProdutos(academiaId: string, somenteAtivos = false) 
 }
 
 export async function criarProdutoComPreco(input: {
-  academiaId: string; nome: string; descricao?: string; tipo: 'PLANO' | 'EVENTO' | 'AVULSO';
+  academiaId: string; nome: string; descricao?: string;
+  tipo: 'PLANO' | 'EVENTO' | 'AVULSO' | 'SUPLEMENTO';
   status: 'ATIVO' | 'RASCUNHO' | 'INATIVO'; duracaoDias: number; vagas?: number | null;
   valorCentavos: number; parcelasMax: number; recorrente: boolean;
+  // Fase F: vitrine da loja da academia.
+  categoria?: string | null; imagemUrl?: string | null;
+  estoque?: number | null; vitrine?: boolean;
 }) {
   const [produto] = await db.insert(schema.produtos).values({
     academiaId: input.academiaId, nome: input.nome.trim(), descricao: input.descricao?.trim() || null,
     tipo: input.tipo, status: input.status, duracaoDias: input.duracaoDias, vagas: input.vagas ?? null,
+    categoria: input.categoria?.trim() || null, imagemUrl: input.imagemUrl?.trim() || null,
+    estoque: input.estoque ?? null, vitrine: input.vitrine ?? true,
   }).returning();
   const [preco] = await db.insert(schema.precos).values({
     academiaId: input.academiaId, produtoId: produto.id, valorCentavos: input.valorCentavos,
@@ -181,7 +187,9 @@ export async function listarPedidos(academiaId: string, limite = 50) {
     compradorNome: schema.pedidos.compradorNome, compradorEmail: schema.pedidos.compradorEmail,
     valorCentavos: schema.pedidos.valorCentavos, descontoCentavos: schema.pedidos.descontoCentavos,
     vigenciaFim: schema.pedidos.vigenciaFim, createdAt: schema.pedidos.createdAt,
-    produtoNome: schema.produtos.nome,
+    quantidade: schema.pedidos.quantidade, origem: schema.pedidos.origem,
+    observacao: schema.pedidos.observacao, alunoId: schema.pedidos.alunoId,
+    produtoNome: schema.produtos.nome, produtoTipo: schema.produtos.tipo,
   }).from(schema.pedidos)
     .innerJoin(schema.produtos, eq(schema.produtos.id, schema.pedidos.produtoId))
     .where(eq(schema.pedidos.academiaId, academiaId))

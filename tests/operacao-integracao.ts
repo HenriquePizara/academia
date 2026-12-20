@@ -31,7 +31,7 @@ for (const arquivo of arquivos) {
 check('migration 0015 aplicada', arquivos.some((f) => f.startsWith('0015')));
 const [totalTabelas] = await sql`
   select count(*)::int c from information_schema.tables where table_schema = 'public'`;
-check('74 tabelas no total', totalTabelas.c === 74);
+check('76 tabelas no total', totalTabelas.c === 76);
 
 const hojeISO = new Date().toISOString().slice(0, 10);
 const dia = (offset: number) => {
